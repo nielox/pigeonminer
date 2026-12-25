@@ -61,13 +61,14 @@ const game = {
             GAME_STATE.luckLevel = 100;
             GAME_STATE.currentMine = MINES.length - 1;
 
-            // Unlock 5 Males and 5 Females of EVERY pigeon (including ultimate_dragon!)
+            // Unlock 5 Males and 5 Females of EVERY pigeon (including ultimate_dragon & shadow_dragon!)
             for (const key in PIGEON_TYPES) {
                 if (key !== 'base') {
                     GAME_STATE.inventory[key] = { m: 5, f: 5 };
                 }
             }
             GAME_STATE.inventory.ultimate_dragon = { m: 5, f: 5 };
+            GAME_STATE.inventory.shadow_dragon = { m: 5, f: 5 };
 
             if (typeof engine !== 'undefined' && engine.buildMine) {
                 engine.buildMine(GAME_STATE.currentMine);
@@ -370,17 +371,23 @@ const game = {
 
     getEffectiveWeight: function(key) {
         const data = PIGEON_TYPES[key];
-        if (!data || key === 'base') return 0;
+        if (!data || key === 'base' || data.rarity === 'ultimate') return 0;
         if (this._rarePlusTiers[data.rarity]) {
             return data.chance * this.getLuckMultiplier();
         }
         return data.chance;
     },
 
+    getEffectiveMissWeight: function() {
+        return Math.max(45, (typeof BOX_MISS_WEIGHT !== 'undefined' ? BOX_MISS_WEIGHT : 280) / Math.pow(this.getLuckMultiplier(), 0.45));
+    },
+
     getTotalWeight: function() {
         let total = 0;
         for (const k in PIGEON_TYPES) {
-            if (k !== 'base') total += this.getEffectiveWeight(k);
+            if (k !== 'base' && PIGEON_TYPES[k].rarity !== 'ultimate') {
+                total += this.getEffectiveWeight(k);
+            }
         }
         return total;
     },
@@ -699,15 +706,24 @@ const game = {
     },
 
     getRolledPigeon: function(totalWeight) {
+        // Independent roll for Ultimate dragons (1 in 10^256, scaled up to 100x by luck)
+        const ultRate = 1e-256 * Math.min(100, this.getLuckMultiplier());
+        if (Math.random() < ultRate) {
+            return Math.random() < 0.5 ? 'ultimate_dragon' : 'shadow_dragon';
+        }
+
         const tw = totalWeight || this.getTotalWeight();
-        const roll = Math.random() * tw;
-        let cumulative = 0;
+        const effectiveMissWeight = this.getEffectiveMissWeight();
+        const roll = Math.random() * (tw + effectiveMissWeight);
+        if (roll < effectiveMissWeight) return null; // Empty Box!
+
+        let cumulative = effectiveMissWeight;
         for (const key in PIGEON_TYPES) {
-            if (key === 'base') continue;
+            if (key === 'base' || PIGEON_TYPES[key].rarity === 'ultimate') continue;
             cumulative += this.getEffectiveWeight(key);
             if (roll <= cumulative) return key;
         }
-        return 'hat';
+        return 'brown_pigeon';
     },
 
     addToInventory: function(type, amount = 1, isBreeding = false) {
@@ -795,16 +811,24 @@ const game = {
         for (let i = 0; i < totalItems; i++) {
             let type = wonType;
             if (i !== winIndex) {
-                type = validKeys[Math.floor(Math.random() * validKeys.length)];
+                if (Math.random() < 0.5) {
+                    type = null; // Empty Box tile on roulette strip
+                } else {
+                    type = validKeys[Math.floor(Math.random() * validKeys.length)];
+                }
             }
-            const data = PIGEON_TYPES[type];
             const div = document.createElement('div');
             div.className = 'roulette-item';
 
-            const imgSrc = data.iconUrl
-                ? `<img src="${data.iconUrl}" style="width:60px; height:60px; object-fit:contain; margin-bottom:5px;">`
-                : `<div style="font-size:2rem; margin-bottom:5px;">🐦</div>`;
-            div.innerHTML = `${imgSrc}<div class="${data.color}">${data.name}</div>`;
+            if (type === null) {
+                div.innerHTML = `<div style="font-size:2rem; margin-bottom:5px; opacity:0.65;">💨</div><div style="color:#94a3b8; font-weight:700;">Empty</div>`;
+            } else {
+                const data = PIGEON_TYPES[type];
+                const imgSrc = data.iconUrl
+                    ? `<img src="${data.iconUrl}" style="width:60px; height:60px; object-fit:contain; margin-bottom:5px;">`
+                    : `<div style="font-size:2rem; margin-bottom:5px;">🐦</div>`;
+                div.innerHTML = `${imgSrc}<div class="${data.color}">${data.name}</div>`;
+            }
             strip.appendChild(div);
         }
 
@@ -838,6 +862,16 @@ const game = {
             setTimeout(function() {
                 isSpinning = false;
                 ui.closeModal('modal-roulette');
+
+                if (wonType === null) {
+                    const crumb = Math.floor(GAME_STATE.boxCost * 0.05);
+                    GAME_STATE.bread += crumb;
+                    ui.updateStats();
+                    game._playSfx('playError');
+                    ui.showToast(`💨 Empty Box! (+${ui.formatNumber(crumb)} 🍞 crumb refund) Keep trying!`);
+                    return;
+                }
+
                 game.addToInventory(wonType, 1);
 
                 const rarity = PIGEON_TYPES[wonType].rarity;
@@ -856,44 +890,65 @@ const game = {
     },
 
     executeMultiBoxes: function(amount) {
-        ui.showToast(`Unboxing ${ui.formatNumber(amount)} Pigeons...`);
+        ui.showToast(`Unboxing ${ui.formatNumber(amount)} Boxes...`);
         isSpinning = true;
 
         const totalWeight = this.getTotalWeight();
+        const effectiveMissWeight = this.getEffectiveMissWeight();
         const wonTypes = [];
+        let emptyCount = 0;
 
         if (amount > 10000) {
+            const pigeonShare = totalWeight / (totalWeight + effectiveMissWeight);
+            let totalWon = 0;
+
+            // Independent bulk check for Ultimate dragons (1e-256 each)
+            const ultRate = 1e-256 * Math.min(100, this.getLuckMultiplier());
+            if (Math.random() < amount * ultRate) {
+                const uKey = Math.random() < 0.5 ? 'ultimate_dragon' : 'shadow_dragon';
+                this.addToInventory(uKey, 1);
+                wonTypes.push(uKey);
+                totalWon += 1;
+            }
+
             for (const key in PIGEON_TYPES) {
-                if (key === 'base') continue;
-                const chance = this.getEffectiveWeight(key) / totalWeight;
+                if (key === 'base' || PIGEON_TYPES[key].rarity === 'ultimate') continue;
+                const chance = (this.getEffectiveWeight(key) / totalWeight) * pigeonShare;
                 const expected = amount * chance;
                 let actual = 0;
                 if (expected < 1) {
                     if (Math.random() < expected) actual = 1;
                 } else {
                     const variance = expected * 0.1 * (Math.random() - 0.5);
-                    actual = Math.floor(expected + variance);
+                    actual = Math.max(0, Math.floor(expected + variance));
                 }
                 if (actual > 0) {
+                    totalWon += actual;
                     this.addToInventory(key, actual);
                     for (let j = 0; j < Math.min(actual, 100); j++) wonTypes.push(key);
                 }
             }
-            if (wonTypes.length === 0) {
-                const fallback = this.getRolledPigeon(totalWeight);
-                this.addToInventory(fallback, 1);
-                wonTypes.push(fallback);
-            }
+            emptyCount = Math.max(0, amount - totalWon);
         } else {
             for (let i = 0; i < amount; i++) {
                 const roll = this.getRolledPigeon(totalWeight);
-                wonTypes.push(roll);
-                this.addToInventory(roll, 1);
+                if (roll === null) {
+                    emptyCount++;
+                } else {
+                    wonTypes.push(roll);
+                    this.addToInventory(roll, 1);
+                }
             }
         }
 
+        // Tiny 5% bread crumb refund per empty box
+        if (emptyCount > 0) {
+            GAME_STATE.bread += Math.floor(GAME_STATE.boxCost * 0.05) * emptyCount;
+            ui.updateStats();
+        }
+
         // Determine highest rarity unboxed for celebration SFX/VFX
-        let highestRank = 0;
+        let highestRank = -1;
         let highestRarity = 'common';
         for (let i = 0; i < wonTypes.length; i++) {
             const r = PIGEON_TYPES[wonTypes[i]].rarity;
@@ -908,7 +963,7 @@ const game = {
         container.innerHTML = '';
 
         const displayLimit = 50;
-        const visualAmount = Math.min(wonTypes.length, displayLimit);
+        const visualAmount = Math.min(amount, displayLimit);
         const size = visualAmount > 30 ? '35px' : (visualAmount > 10 ? '45px' : '60px');
         container.style.gridTemplateColumns = `repeat(auto-fit, minmax(${size}, 1fr))`;
         document.getElementById('multi-roulette-title').innerText = `Unboxing ${ui.formatNumber(amount)}x...`;
@@ -937,7 +992,7 @@ const game = {
 
             box.appendChild(img);
             container.appendChild(box);
-            visualBoxes.push({ img: img, finalType: wonTypes[i] });
+            visualBoxes.push({ box: box, img: img, finalType: i < wonTypes.length ? wonTypes[i] : null });
         }
 
         const overflowEl = document.getElementById('multi-roulette-overflow');
@@ -947,31 +1002,43 @@ const game = {
 
         ui.openModal('modal-multi-roulette');
 
+        const revealVisualBoxes = function() {
+            visualBoxes.forEach(function(vb) {
+                if (vb.finalType && PIGEON_TYPES[vb.finalType]) {
+                    if (PIGEON_TYPES[vb.finalType].iconUrl) {
+                        vb.img.src = PIGEON_TYPES[vb.finalType].iconUrl;
+                        vb.img.style.animation = 'popIn 0.3s forwards';
+                    }
+                } else {
+                    vb.box.innerHTML = `<span style="font-size:1.1rem; opacity:0.5;">💨</span>`;
+                }
+            });
+        };
+
         const finishMulti = function() {
             isSpinning = false;
             ui.closeModal('modal-multi-roulette');
 
-            if (highestRarity === 'ultimate') {
-                if (typeof engine !== 'undefined') engine.shakeIntensity = 1.5;
-                ui.triggerUltimateFlash();
-            } else if (highestRarity === 'silent' || highestRarity === 'secret') {
-                if (typeof engine !== 'undefined') engine.shakeIntensity = 0.8;
+            if (wonTypes.length === 0) {
+                game._playSfx('playError');
+            } else {
+                if (highestRarity === 'ultimate') {
+                    if (typeof engine !== 'undefined') engine.shakeIntensity = 1.5;
+                    ui.triggerUltimateFlash();
+                } else if (highestRarity === 'silent' || highestRarity === 'secret') {
+                    if (typeof engine !== 'undefined') engine.shakeIntensity = 0.8;
+                }
+                game._playSfx('playUnlock', highestRarity);
             }
-            game._playSfx('playUnlock', highestRarity);
 
-            ui.showUnlockModalMulti(wonTypes, amount);
+            ui.showUnlockModalMulti(wonTypes, amount, emptyCount);
             game.checkAchievements();
         };
 
         if (amount >= 1000) {
             setTimeout(function() {
                 game._playSfx('playTick');
-                visualBoxes.forEach(function(vb) {
-                    if (PIGEON_TYPES[vb.finalType].iconUrl) {
-                        vb.img.src = PIGEON_TYPES[vb.finalType].iconUrl;
-                        vb.img.style.animation = 'popIn 0.3s forwards';
-                    }
-                });
+                revealVisualBoxes();
                 setTimeout(finishMulti, 1500);
             }, 500);
             return;
@@ -989,13 +1056,7 @@ const game = {
 
             if (spins >= maxSpins) {
                 clearInterval(spinInterval);
-                visualBoxes.forEach(function(vb) {
-                    if (PIGEON_TYPES[vb.finalType].iconUrl) {
-                        vb.img.src = PIGEON_TYPES[vb.finalType].iconUrl;
-                        vb.img.style.animation = 'popIn 0.3s forwards';
-                    }
-                });
-
+                revealVisualBoxes();
                 setTimeout(finishMulti, 1500);
             }
         }, 100);

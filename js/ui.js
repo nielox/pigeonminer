@@ -5,6 +5,10 @@ const ui = {
     _pigeonJumpscareTimer: null,
     _scaryJumpscareTimer: null,
     _sigeonWormTimer: null,
+    _darkFigureEndTimer: null,
+    _darkFigureTeleportTimer: null,
+    _darkFigureGlitchTimer: null,
+    _darkFigureCorner: null,
 
     formatNumber: function(num) {
         if (typeof num !== 'number' || isNaN(num)) return '0';
@@ -253,6 +257,84 @@ const ui = {
             sfx.playSigeonWorm();
         }
         this.showToast('🪱 YOU FOUND THE 1% SIGEON WORM PIGEON! 🐦');
+    },
+
+    triggerDarkFigure: function() {
+        const overlay = document.getElementById('dark-figure-overlay');
+        if (!overlay) return;
+
+        const corners = ['corner-bl', 'corner-br', 'corner-tl', 'corner-tr'];
+        const self = this;
+
+        // Clear any existing timers so re-triggering resets the 2-minute duration without duplicating timers
+        if (this._darkFigureEndTimer) {
+            clearTimeout(this._darkFigureEndTimer);
+            this._darkFigureEndTimer = null;
+        }
+        if (this._darkFigureTeleportTimer) {
+            clearTimeout(this._darkFigureTeleportTimer);
+            this._darkFigureTeleportTimer = null;
+        }
+        if (this._darkFigureGlitchTimer) {
+            clearTimeout(this._darkFigureGlitchTimer);
+            this._darkFigureGlitchTimer = null;
+        }
+
+        const pickCorner = function(exclude) {
+            const choices = exclude ? corners.filter(function(c) { return c !== exclude; }) : corners;
+            return choices[Math.floor(Math.random() * choices.length)];
+        };
+
+        const placeAtCorner = function(corner, withGlitch) {
+            corners.forEach(function(c) { overlay.classList.remove(c); });
+            overlay.classList.add(corner);
+            self._darkFigureCorner = corner;
+
+            if (withGlitch) {
+                overlay.classList.remove('teleporting');
+                void overlay.offsetWidth;
+                overlay.classList.add('teleporting');
+                if (self._darkFigureGlitchTimer) clearTimeout(self._darkFigureGlitchTimer);
+                self._darkFigureGlitchTimer = setTimeout(function() {
+                    overlay.classList.remove('teleporting');
+                    self._darkFigureGlitchTimer = null;
+                }, 350);
+            }
+
+            if (typeof sfx !== 'undefined' && typeof sfx.playDarkFigureTeleport === 'function') {
+                sfx.playDarkFigureTeleport();
+            }
+        };
+
+        const scheduleNextTeleport = function() {
+            const delay = 5000 + Math.floor(Math.random() * 6001); // 5 to 11 seconds
+            self._darkFigureTeleportTimer = setTimeout(function() {
+                const nextCorner = pickCorner(self._darkFigureCorner);
+                placeAtCorner(nextCorner, true);
+                scheduleNextTeleport();
+            }, delay);
+        };
+
+        // Immediately activate and place in a random corner
+        overlay.classList.add('active');
+        placeAtCorner(pickCorner(this._darkFigureCorner), false);
+        scheduleNextTeleport();
+
+        // After 2 minutes (120,000 ms), clear all timers and hide cleanly
+        this._darkFigureEndTimer = setTimeout(function() {
+            if (self._darkFigureTeleportTimer) {
+                clearTimeout(self._darkFigureTeleportTimer);
+                self._darkFigureTeleportTimer = null;
+            }
+            if (self._darkFigureGlitchTimer) {
+                clearTimeout(self._darkFigureGlitchTimer);
+                self._darkFigureGlitchTimer = null;
+            }
+            self._darkFigureEndTimer = null;
+            overlay.classList.remove('active', 'teleporting');
+            corners.forEach(function(c) { overlay.classList.remove(c); });
+            self._darkFigureCorner = null;
+        }, 120000);
     },
 
     showFloatingText: function(x, y, text, isCrit = false, isBread = false) {
@@ -599,7 +681,9 @@ const ui = {
 
         const titleEl = document.getElementById('unlocked-title');
         if (titleEl) {
-            if (data.rarity === 'ultimate') {
+            if (type === 'shadow_dragon') {
+                titleEl.innerText = '🌙 ULTIMATE UNLOCKED! 🌙';
+            } else if (data.rarity === 'ultimate') {
                 titleEl.innerText = '🔥 ULTIMATE UNLOCKED! 🔥';
             } else {
                 titleEl.innerText = 'New Pigeon Found!';
@@ -615,11 +699,12 @@ const ui = {
         let desc = customDesc;
         if (!desc) {
             desc = `You unboxed a ${data.rarity} pigeon!`;
-            if (data.rarity === 'ultimate') desc = '🔥 THE INFERNO DRAGON HAS AWAKENED! ULTIMATE TIER (x500 Power)! 🔥';
-            else if (type === 'glitch') desc = 'SYSTEM ERROR! 0.1% GLITCH PIGEON!';
+            if (type === 'shadow_dragon') desc = '🌙 IMPOSSIBLE! 1 in 10^256 SHADOW DRAGON! x1,000,000 Power!';
+            else if (type === 'ultimate_dragon' || data.rarity === 'ultimate') desc = '🔥 IMPOSSIBLE! 1 in 10^256 INFERNO DRAGON! x1,000,000 Power!';
+            else if (type === 'glitch') desc = 'SYSTEM ERROR! GLITCH PIGEON!';
             else if (type === 'sunny') desc = 'THE LEGENDARY WOOD PIGEON! x100 Power!';
-            else if (data.rarity === 'silent') desc = 'UNKNOWN ENTITY! A SILENT PIGEON (0.01%)!';
-            else if (data.rarity === 'secret') desc = 'IMPOSSIBLE! A SECRET PIGEON (0.05%)!';
+            else if (data.rarity === 'silent') desc = 'UNKNOWN ENTITY! A SILENT PIGEON!';
+            else if (data.rarity === 'secret') desc = 'IMPOSSIBLE! A SECRET PIGEON!';
             else if (data.rarity === 'mythic') desc = 'INCREDIBLE! A MYTHIC PIGEON!';
             else if (data.rarity === 'legendary') desc = 'WOW! A Legendary Pigeon!';
         }
@@ -643,15 +728,37 @@ const ui = {
         this.openModal('modal-unlocked');
     },
 
-    showUnlockModalMulti: function(types, amount) {
+    showUnlockModalMulti: function(types, amount, emptyCount = 0) {
+        const safeTypes = Array.isArray(types) ? types : [];
         const namesContainer = document.getElementById('unlocked-multi-names');
         if (namesContainer) namesContainer.innerHTML = '';
 
         const titleEl = document.getElementById('unlocked-multi-title-post');
-        if (titleEl) titleEl.innerText = `${ui.formatNumber(amount)}x Pigeons Unlocked!`;
+        const previewContainer = document.getElementById('preview-multi-container');
+
+        if (safeTypes.length === 0) {
+            if (titleEl) titleEl.innerText = `💨 All ${ui.formatNumber(amount)} Boxes Were Empty!`;
+            if (namesContainer) {
+                namesContainer.innerHTML = `<div style="width:100%; text-align:center; line-height:1.6;">
+                    <span style="color:#94a3b8; font-size:0.95rem;">Empty Boxes: ${ui.formatNumber(emptyCount || amount)}</span><br>
+                    <span style="color:#64748b; font-size:0.8rem;">(+5% bread crumb refund — keep trying!)</span>
+                </div>`;
+            }
+            if (previewContainer) {
+                previewContainer.innerHTML = `<div style="width:100%; text-align:center; padding:18px 0; color:#94a3b8;">
+                    <div style="font-size:3rem; opacity:0.65;">💨</div>
+                    <div style="font-size:0.85rem; margin-top:6px;">No pigeons pulled this time!</div>
+                </div>`;
+            }
+            this.openModal('modal-unlocked-multi');
+            return;
+        }
+
+        const totalWon = Math.max(safeTypes.length, amount - (emptyCount || 0));
+        if (titleEl) titleEl.innerText = `${ui.formatNumber(totalWon)}x Pigeons Unlocked!`;
 
         const counts = { ultimate: 0, silent: 0, secret: 0, mythic: 0, legendary: 0, epic: 0, rare: 0, common: 0 };
-        types.forEach(function(t) {
+        safeTypes.forEach(function(t) {
             if (PIGEON_TYPES[t]) counts[PIGEON_TYPES[t].rarity]++;
         });
 
@@ -663,16 +770,16 @@ const ui = {
         if (counts.legendary > 0) summaryHTML += `<span class="rarity-legendary">Legendary: ${ui.formatNumber(counts.legendary)}</span><br>`;
         if (counts.epic > 0) summaryHTML += `<span class="rarity-epic">Epic: ${ui.formatNumber(counts.epic)}</span><br>`;
         if (counts.rare > 0) summaryHTML += `<span class="rarity-rare">Rare: ${ui.formatNumber(counts.rare)}</span><br>`;
-        if (counts.common > 0) summaryHTML += `<span class="rarity-common">Common: ${ui.formatNumber(counts.common)}</span>`;
+        if (counts.common > 0) summaryHTML += `<span class="rarity-common">Common: ${ui.formatNumber(counts.common)}</span><br>`;
+        if (emptyCount > 0) summaryHTML += `<span style="color:#94a3b8; font-size:0.85rem;">💨 Empty Boxes: ${ui.formatNumber(emptyCount)}</span>`;
         summaryHTML += `</div>`;
         if (namesContainer) namesContainer.innerHTML = summaryHTML;
 
-        const previewContainer = document.getElementById('preview-multi-container');
         if (previewContainer) {
             previewContainer.innerHTML = '';
 
-            const displayCount = Math.min(types.length, 100);
-            const displayTypes = types.slice(0, displayCount);
+            const displayCount = Math.min(safeTypes.length, 100);
+            const displayTypes = safeTypes.slice(0, displayCount);
 
             displayTypes.forEach(function(type) {
                 if (PIGEON_TYPES[type] && PIGEON_TYPES[type].iconUrl) {
@@ -680,8 +787,8 @@ const ui = {
                 }
             });
 
-            if (types.length > displayCount) {
-                previewContainer.innerHTML += `<div style="width:100%; text-align:center; color:#cbd5e1; font-weight:bold; margin-top:10px;">...and ${ui.formatNumber(types.length - displayCount)} more!</div>`;
+            if (safeTypes.length > displayCount) {
+                previewContainer.innerHTML += `<div style="width:100%; text-align:center; color:#cbd5e1; font-weight:bold; margin-top:10px;">...and ${ui.formatNumber(safeTypes.length - displayCount)} more!</div>`;
             }
         }
 

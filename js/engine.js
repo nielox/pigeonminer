@@ -36,6 +36,7 @@ const engine = {
     goldenTrailTimer: 0,
     autoTimer: 0,
     _lastFireSfxTime: 0,
+    _lastShadowSfxTime: 0,
 
     // Interactive orbit camera state
     cameraAngle: 0,
@@ -60,6 +61,10 @@ const engine = {
     _fireColorOrange: new THREE.Color(0xff7b00),
     _fireColorRed: new THREE.Color(0xdc2626),
     _fireColorSmoke: new THREE.Color(0x1f2937),
+    _shadowColorViolet: new THREE.Color(0x4c1d95),
+    _shadowColorAmethyst: new THREE.Color(0xc084fc),
+    _shadowColorCyan: new THREE.Color(0x38bdf8),
+    _shadowColorMist: new THREE.Color(0x0f0720),
 
     // Shared particle geometries (never disposed per-particle)
     _sharedShardGeo: null,
@@ -186,21 +191,26 @@ const engine = {
                 const pHits = raycaster.intersectObject(p, true);
                 if (pHits.length > 0) {
                     p.userData.rotationSpeed = 0;
-                    const roll = Math.random() * 101;
-                    if (roll < 1) {
+                    const roll = Math.random() * 101.5;
+                    if (roll < 0.5) {
+                        // 0.5% chance: Scary dark figure in screen corner for 2 minutes, teleporting!
+                        if (typeof ui !== 'undefined' && typeof ui.triggerDarkFigure === 'function') {
+                            ui.triggerDarkFigure();
+                        }
+                    } else if (roll < 1.5) {
                         // 1% chance: Sigeon Worm Pigeon picture for 3 seconds
                         if (typeof ui !== 'undefined' && typeof ui.triggerSigeonWorm === 'function') {
                             ui.triggerSigeonWorm();
                         }
-                    } else if (roll < 6) {
+                    } else if (roll < 6.5) {
                         // 5% chance: Very scary pigeon face jumpscare
                         if (typeof ui !== 'undefined' && typeof ui.triggerScaryJumpscare === 'function') {
                             ui.triggerScaryJumpscare();
                         }
-                    } else if (roll < 26) {
+                    } else if (roll < 26.5) {
                         // 20% chance: Pigeon poops!
                         _this.spawnPigeonPoop(p, clientX, clientY);
-                    } else if (roll < 51) {
+                    } else if (roll < 51.5) {
                         // 25% chance: Jumpscare with this pigeon's face
                         if (typeof ui !== 'undefined' && typeof ui.triggerPigeonJumpscare === 'function') {
                             ui.triggerPigeonJumpscare(p.userData.type || 'base');
@@ -342,11 +352,16 @@ const engine = {
                     iconCamera.fov = 48;
                     iconCamera.updateProjectionMatrix();
 
-                    if (key === 'ultimate_dragon') {
-                        iconCamera.position.set(1.8, 1.35, 3.6);
+                    if (key === 'ultimate_dragon' || key === 'shadow_dragon') {
+                        iconCamera.position.set(1.85, 1.38, 3.65);
                         iconCamera.lookAt(0, 0.55, 0);
                         p.position.set(0, -0.05, 0);
                         p.rotation.y = 0.2;
+                    } else if (key === 'ozzy' || key === 'pepper' || key === 'worm') {
+                        iconCamera.position.set(1.5, 0.85, 2.55);
+                        iconCamera.lookAt(0, 0.35, 0);
+                        p.position.set(0, -0.15, 0);
+                        p.rotation.y = 0.25;
                     } else if (key === 'worca') {
                         iconCamera.position.set(1.9, 0.85, 2.6);
                         iconCamera.lookAt(0, 0.4, 0);
@@ -820,7 +835,7 @@ const engine = {
 
             while (cursor < typesArray.length) {
                 const t = typesArray[cursor];
-                const weight = (t === 'ultimate_dragon') ? 1.65 : 1.0;
+                const weight = (t === 'ultimate_dragon' || t === 'shadow_dragon') ? 1.65 : 1.0;
                 if (rowItems.length > 0 && usedUnits + weight > cap) break;
                 rowItems.push({ type: t, weight: weight });
                 usedUnits += weight;
@@ -873,7 +888,7 @@ const engine = {
                 pg.userData.rotationSpeed = 0;
                 pg.userData.phase = (r * 1.7 + j * 0.9);
 
-                if (item.type === 'ultimate_dragon') {
+                if (item.type === 'ultimate_dragon' || item.type === 'shadow_dragon') {
                     pg.userData.fireBreathTimer = 2.0 + Math.random() * 3.5;
                 }
 
@@ -1000,6 +1015,83 @@ const engine = {
         }
     },
 
+    spawnShadowBreath: function (pg, playSfx) {
+        if (!pg || !this.scene) return;
+
+        pg.updateMatrixWorld(true);
+        const anchor = pg.userData && pg.userData.mouthAnchor;
+        if (anchor && typeof anchor.getWorldPosition === 'function') {
+            anchor.getWorldPosition(this._mouthWorldPos);
+        } else {
+            this._mouthWorldPos.set(0, 1.05, 0.95).applyMatrix4(pg.matrixWorld);
+        }
+
+        if (this.mineBlock) {
+            this._mineTargetPos.set(
+                this.mineBlock.position.x,
+                this.mineBlock.position.y + 1.15,
+                this.mineBlock.position.z
+            );
+        } else {
+            this._mineTargetPos.set(0, 1.15, -2.5);
+        }
+
+        const dir = this._tmpVec.subVectors(this._mineTargetPos, this._mouthWorldPos);
+        const dist = Math.max(1.5, dir.length());
+        dir.normalize();
+
+        const count = 18;
+        for (let i = 0; i < count; i++) {
+            const isStarSpark = (i % 3 === 0);
+            const pMat = new THREE.MeshBasicMaterial({
+                color: isStarSpark ? 0x38bdf8 : 0x4c1d95,
+                transparent: true,
+                opacity: 0.94,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            const geo = isStarSpark ? this._sharedSparkGeo : this._sharedFlameGeo;
+            const p = new THREE.Mesh(geo, pMat);
+            p.position.copy(this._mouthWorldPos);
+            p.position.x += (Math.random() - 0.5) * 0.16;
+            p.position.y += (Math.random() - 0.5) * 0.16;
+            p.position.z += (Math.random() - 0.5) * 0.16;
+
+            const speed = (dist * 1.38) + Math.random() * 2.2;
+            const spread = isStarSpark ? 0.30 : 0.20;
+            const vel = new THREE.Vector3(
+                dir.x + (Math.random() - 0.5) * spread,
+                dir.y + (Math.random() - 0.5) * spread + 0.06,
+                dir.z + (Math.random() - 0.5) * spread
+            ).normalize().multiplyScalar(speed);
+
+            const maxLife = 0.48 + Math.random() * 0.34;
+            p.scale.setScalar(isStarSpark ? 0.72 : 0.62 + Math.random() * 0.35);
+            p.userData = {
+                velocity: vel,
+                life: maxLife,
+                maxLife: maxLife,
+                isShadowBreath: true,
+                isStarSpark: isStarSpark,
+                swirlPhase: Math.random() * Math.PI * 2,
+                swirlSpeed: (Math.random() > 0.5 ? 1 : -1) * (5.0 + Math.random() * 4.0),
+                sharedGeo: true
+            };
+
+            this.scene.add(p);
+            this.particles.push(p);
+        }
+
+        if (playSfx && typeof sfx !== 'undefined' && sfx && typeof sfx.playShadowBreath === 'function') {
+            const now = performance.now();
+            if (now - this._lastShadowSfxTime > 900) {
+                this._lastShadowSfxTime = now;
+                sfx.playShadowBreath();
+            }
+        }
+    },
+
     spawnCritShockwave: function () {
         if (!this.scene || !this.mineBlock) return;
         const mineData = MINES[GAME_STATE.currentMine || 0] || MINES[0];
@@ -1085,10 +1177,15 @@ const engine = {
             this.spawnCritShockwave();
         }
 
-        // Ultimate Dragons breathe fire at the mine on every strike!
+        // Ultimate Dragons breathe fire & Shadow Dragons breathe shadow-starlight on every strike!
         for (let i = 0; i < this.pigeonGroups.length; i++) {
             const pg = this.pigeonGroups[i];
-            if (pg.userData && pg.userData.type === 'ultimate_dragon') {
+            if (!pg.userData) continue;
+            const isShadow = (pg.userData.isShadowDragon || pg.userData.type === 'shadow_dragon');
+            const isUlt = (pg.userData.isUltimateDragon || pg.userData.type === 'ultimate_dragon');
+            if (isShadow) {
+                this.spawnShadowBreath(pg, !!isCrit);
+            } else if (isUlt) {
                 this.spawnFireBreath(pg, !!isCrit);
             }
         }
@@ -1217,11 +1314,52 @@ const engine = {
             const pg = this.pigeonGroups[i];
             const ud = pg.userData || {};
             const phase = ud.phase || pg.position.x;
-            const isUltimate = (ud.type === 'ultimate_dragon' || ud.isUltimate);
+            const isShadowDragon = (ud.type === 'shadow_dragon' || ud.isShadowDragon);
+            const isUltimate = !isShadowDragon && (ud.type === 'ultimate_dragon' || ud.isUltimateDragon || ud.isUltimate);
+            const isDragon = isUltimate || isShadowDragon;
             const isWorca = (ud.type === 'worca' || ud.isOrcaTail);
 
+            // Shadow Dragon gentle rising violet & cyan starlight shadow-wisps
+            if (isShadowDragon) {
+                for (let l = 0; l < 2; l++) {
+                    if (Math.random() < 0.34) {
+                        const shadowColors = [0x4c1d95, 0xc084fc, 0x38bdf8, 0x6d28d9];
+                        const isSpark = Math.random() < 0.4;
+                        const pMat = new THREE.MeshBasicMaterial({
+                            color: shadowColors[Math.floor(Math.random() * shadowColors.length)],
+                            transparent: true,
+                            opacity: 0.85,
+                            blending: THREE.AdditiveBlending,
+                            depthWrite: false
+                        });
+                        const p = new THREE.Mesh(isSpark ? this._sharedSparkGeo : this._sharedEmberGeo, pMat);
+                        p.position.set(
+                            pg.position.x + (Math.random() - 0.5) * 1.55,
+                            pg.position.y + 0.3 + Math.random() * 1.45,
+                            pg.position.z + (Math.random() - 0.5) * 1.55
+                        );
+                        p.userData = {
+                            velocity: new THREE.Vector3((Math.random() - 0.5) * 0.75, Math.random() * 1.9 + 0.9, (Math.random() - 0.5) * 0.75),
+                            life: 0.78,
+                            maxLife: 0.78,
+                            isFireP: true,
+                            sharedGeo: true
+                        };
+                        this.scene.add(p);
+                        this.particles.push(p);
+                    }
+                }
+
+                // Periodic shadow-starlight breath every 4-6 seconds
+                ud.fireBreathTimer = (ud.fireBreathTimer !== undefined ? ud.fireBreathTimer : 4.5) - delta;
+                if (ud.fireBreathTimer <= 0) {
+                    ud.fireBreathTimer = 4.0 + Math.random() * 2.0;
+                    this.spawnShadowBreath(pg, true);
+                }
+            }
+
             // Fire / Godly / Ultimate Dragon ember & flame aura
-            if (ud.isFire || isUltimate) {
+            if (!isShadowDragon && (ud.isFire || isUltimate)) {
                 if (!fireTexUpdated && typeof texGen !== 'undefined' && texGen && typeof texGen.updateFireTexture === 'function') {
                     texGen.updateFireTexture();
                     fireTexUpdated = true;
@@ -1281,7 +1419,7 @@ const engine = {
                 }
             } else if (!this.isAnimatingMine) {
                 // Idle bobbing / breathing
-                if (isUltimate) {
+                if (isDragon) {
                     pg.position.y = baseY + Math.sin(time * 2.2 + phase) * 0.045;
                 } else if (isWorca) {
                     pg.position.y = baseY + Math.sin(time * 2.8 + phase) * 0.08;
@@ -1294,7 +1432,7 @@ const engine = {
             // Tail animations
             if (ud.tail) {
                 const tailUd = ud.tail.userData || {};
-                if (ud.isDragonTail || tailUd.isDragonTail || isUltimate) {
+                if (ud.isDragonTail || tailUd.isDragonTail || isDragon) {
                     // Sinuous side-to-side dragon tail sway
                     ud.tail.rotation.y = Math.sin(time * 3.4 + phase) * 0.28;
                     ud.tail.rotation.x = Math.sin(time * 1.7 + phase) * 0.06;
@@ -1311,12 +1449,12 @@ const engine = {
                 ud.cape.rotation.x = (Math.PI / 6) + Math.sin(time * 3.5 + phase) * 0.1;
             }
 
-            // Wing animations (Ultimate Dragon, Dragon, Angel, Normal)
+            // Wing animations (Ultimate Dragon, Shadow Dragon, Dragon, Angel, Normal)
             if (ud.wingL && ud.wingR) {
                 const wLUd = ud.wingL.userData || {};
                 const flapBoost = isJumping ? 2.4 : 1.0;
 
-                if (ud.isUltimateWing || wLUd.isUltimateWing || isUltimate) {
+                if (ud.isUltimateWing || wLUd.isUltimateWing || isDragon) {
                     // Powerful sweeping dragon wing flaps
                     const sweep = Math.sin(time * 4.4 * flapBoost + phase);
                     ud.wingL.rotation.z = 0.22 + sweep * 0.36;
@@ -1346,8 +1484,8 @@ const engine = {
             if (this.isAnimatingMine) {
                 if (this.mineAnimationProgress < Math.PI) {
                     const lunge = Math.sin(this.mineAnimationProgress);
-                    const lungeDist = isUltimate ? 0.32 : 0.48;
-                    pg.rotation.x = lunge * (isUltimate ? 0.22 : Math.PI / 6);
+                    const lungeDist = isDragon ? 0.32 : 0.48;
+                    pg.rotation.x = lunge * (isDragon ? 0.22 : Math.PI / 6);
                     pg.position.x = homeX + Math.sin(homeRotY) * lunge * lungeDist;
                     pg.position.z = homeZ + Math.cos(homeRotY) * lunge * lungeDist;
                 } else {
@@ -1459,6 +1597,25 @@ const engine = {
                 p.scale.setScalar(Math.max(0.05, growth));
                 p.material.opacity = ratio * 0.92;
                 pud.velocity.y += 1.2 * delta; // Slight thermal rise
+            } else if (pud.isShadowBreath) {
+                // Ethereal violet -> electric amethyst -> moonlit cyan -> dark shadow mist
+                const progress = 1 - ratio;
+                if (progress < 0.3) {
+                    p.material.color.lerpColors(this._shadowColorViolet, this._shadowColorAmethyst, progress / 0.3);
+                } else if (progress < 0.65) {
+                    p.material.color.lerpColors(this._shadowColorAmethyst, this._shadowColorCyan, (progress - 0.3) / 0.35);
+                } else {
+                    p.material.color.lerpColors(this._shadowColorCyan, this._shadowColorMist, (progress - 0.65) / 0.35);
+                }
+                const swirlAngle = (pud.swirlPhase || 0) + progress * (pud.swirlSpeed || 6.0);
+                p.position.x += Math.cos(swirlAngle) * 1.15 * delta;
+                p.position.z += Math.sin(swirlAngle) * 1.15 * delta;
+                pud.velocity.y += 1.05 * delta; // Gentle ethereal rise
+                p.rotation.y += delta * 5.0;
+                p.rotation.x += delta * 3.0;
+                const growth = pud.isStarSpark ? (0.8 * ratio) : (0.62 + progress * 1.4);
+                p.scale.setScalar(Math.max(0.05, growth));
+                p.material.opacity = ratio * 0.92;
             } else if (pud.isFireP || pud.isGoldSpark) {
                 p.scale.multiplyScalar(Math.pow(0.18, delta));
                 p.material.opacity = ratio * 0.9;
@@ -1494,7 +1651,7 @@ const engine = {
                 p.scale.setScalar(Math.max(0.01, sc));
             }
 
-            if (pud.life <= 0 || ((pud.isFireP || pud.isFireBreath) && p.position.y < -1)) {
+            if (pud.life <= 0 || ((pud.isFireP || pud.isFireBreath || pud.isShadowBreath) && p.position.y < -1)) {
                 if (pud.isPoop) {
                     this.disposeHierarchy(p);
                 } else {

@@ -885,5 +885,112 @@ const sfx = {
                 attack: 0.03
             });
         }
+    },
+
+    playDarkFigureTeleport() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Eerie low haunted sub-drone (~0.45s)
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.45,
+            type: 'sine',
+            freq: 64,
+            freqEnd: 36,
+            volume: 0.32,
+            attack: 0.03
+        });
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.42,
+            type: 'sawtooth',
+            freq: 73,
+            freqEnd: 48,
+            detune: -18,
+            filterFreq: 210,
+            filterFreqEnd: 85,
+            filterQ: 2.6,
+            volume: 0.12,
+            attack: 0.025
+        });
+
+        // Brief creepy static whisper crackle
+        this._noise(ctx, {
+            startTime: now + 0.02,
+            duration: 0.24,
+            filterType: 'bandpass',
+            filterFreq: 2600,
+            filterFreqEnd: 780,
+            filterQ: 3.4,
+            volume: 0.18,
+            attack: 0.008
+        });
+        this._noise(ctx, {
+            startTime: now + 0.14,
+            duration: 0.22,
+            filterType: 'highpass',
+            filterFreq: 3400,
+            filterQ: 2.0,
+            volume: 0.09,
+            attack: 0.01
+        });
+    },
+
+    playShadowBreath() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Shimmering ethereal crystalline wind whoosh (~0.65s)
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.65,
+            filterType: 'bandpass',
+            filterFreq: 2400,
+            filterFreqEnd: 520,
+            filterQ: 2.4,
+            volume: 0.20,
+            attack: 0.05
+        });
+
+        // Deep resonant violet hum
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.64,
+            type: 'triangle',
+            freq: 128,
+            freqEnd: 78,
+            filterFreq: 380,
+            filterFreqEnd: 140,
+            volume: 0.19,
+            attack: 0.04
+        });
+        this._tone(ctx, {
+            startTime: now + 0.01,
+            duration: 0.60,
+            type: 'sine',
+            freq: 192,
+            freqEnd: 117,
+            detune: 9,
+            volume: 0.10,
+            attack: 0.05
+        });
+
+        // Crystalline starlight shimmer overtones
+        const shimmer = [987.77, 1318.51, 1567.98, 1975.53];
+        for (let i = 0; i < shimmer.length; i++) {
+            this._tone(ctx, {
+                startTime: now + 0.03 + i * 0.045,
+                duration: 0.42,
+                type: 'sine',
+                freq: shimmer[i],
+                freqEnd: shimmer[i] * 1.04,
+                detune: (i % 2 === 0 ? 6 : -6),
+                volume: 0.045,
+                attack: 0.02
+            });
+        }
     }
 };
