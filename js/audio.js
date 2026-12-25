@@ -580,5 +580,310 @@ const sfx = {
             volume: 0.09,
             attack: 0.006
         });
+    },
+
+    playPigeonJumpscare() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Sudden punchy dramatic bass boom
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.48,
+            type: 'sine',
+            freq: 165,
+            freqEnd: 34,
+            volume: 0.42,
+            attack: 0.003
+        });
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.24,
+            type: 'triangle',
+            freq: 115,
+            freqEnd: 42,
+            volume: 0.28,
+            attack: 0.002
+        });
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.18,
+            filterType: 'lowpass',
+            filterFreq: 950,
+            filterFreqEnd: 160,
+            filterQ: 1.5,
+            volume: 0.26,
+            attack: 0.002
+        });
+
+        // Startled comedic pigeon coo/honk stinger (~0.58s total)
+        const honkOsc = ctx.createOscillator();
+        const honkSub = ctx.createOscillator();
+        const honkFilter = ctx.createBiquadFilter();
+        const honkGain = ctx.createGain();
+
+        honkOsc.type = 'sawtooth';
+        honkSub.type = 'triangle';
+
+        honkOsc.frequency.setValueAtTime(340, now + 0.03);
+        honkOsc.frequency.exponentialRampToValueAtTime(760, now + 0.13);
+        honkOsc.frequency.exponentialRampToValueAtTime(510, now + 0.23);
+        honkOsc.frequency.exponentialRampToValueAtTime(690, now + 0.34);
+        honkOsc.frequency.exponentialRampToValueAtTime(390, now + 0.56);
+
+        honkSub.frequency.setValueAtTime(170, now + 0.03);
+        honkSub.frequency.exponentialRampToValueAtTime(380, now + 0.13);
+        honkSub.frequency.exponentialRampToValueAtTime(255, now + 0.23);
+        honkSub.frequency.exponentialRampToValueAtTime(345, now + 0.34);
+        honkSub.frequency.exponentialRampToValueAtTime(195, now + 0.56);
+
+        honkFilter.type = 'bandpass';
+        honkFilter.frequency.setValueAtTime(980, now + 0.03);
+        honkFilter.frequency.exponentialRampToValueAtTime(1450, now + 0.18);
+        honkFilter.frequency.exponentialRampToValueAtTime(680, now + 0.56);
+        honkFilter.Q.setValueAtTime(3.2, now + 0.03);
+
+        honkGain.gain.setValueAtTime(0.0001, now + 0.03);
+        honkGain.gain.linearRampToValueAtTime(0.28, now + 0.06);
+        honkGain.gain.setValueAtTime(0.24, now + 0.36);
+        honkGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.58);
+
+        honkOsc.connect(honkFilter);
+        honkSub.connect(honkFilter);
+        honkFilter.connect(honkGain);
+        honkGain.connect(ctx.destination);
+
+        honkOsc.start(now + 0.03);
+        honkSub.start(now + 0.03);
+        honkOsc.stop(now + 0.60);
+        honkSub.stop(now + 0.60);
+    },
+
+    playScaryJumpscare() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const dur = 1.0;
+
+        // Safe dynamics limiter + master gain so it is terrifyingly loud without harsh clipping
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.setValueAtTime(-12, now);
+        limiter.knee.setValueAtTime(8, now);
+        limiter.ratio.setValueAtTime(14, now);
+        limiter.attack.setValueAtTime(0.002, now);
+        limiter.release.setValueAtTime(0.14, now);
+
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.0001, now);
+        master.gain.linearRampToValueAtTime(0.62, now + 0.012);
+        master.gain.setValueAtTime(0.56, now + 0.55);
+        master.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        limiter.connect(master);
+        master.connect(ctx.destination);
+
+        // Soft-clipping distortion curve for shriek grit
+        const shaper = ctx.createWaveShaper();
+        const curve = new Float32Array(256);
+        for (let i = 0; i < 256; i++) {
+            const x = (i * 2) / 256 - 1;
+            curve[i] = Math.tanh(x * 5.5);
+        }
+        shaper.curve = curve;
+        shaper.oversample = '2x';
+        shaper.connect(limiter);
+
+        // 1. Heavy sub-bass horror slam
+        const sub = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(135, now);
+        sub.frequency.exponentialRampToValueAtTime(28, now + 0.85);
+        subGain.gain.setValueAtTime(0.0001, now);
+        subGain.gain.linearRampToValueAtTime(0.75, now + 0.008);
+        subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.92);
+        sub.connect(subGain);
+        subGain.connect(limiter);
+        sub.start(now);
+        sub.stop(now + 0.95);
+
+        // 2. Dissonant distorted shriek cluster (minor seconds & tritones)
+        const shriekFreqs = [
+            [587.3, 493.9],
+            [622.3, 665.0],
+            [830.6, 740.0],
+            [1174.7, 1340.0],
+            [1244.5, 980.0]
+        ];
+        for (let i = 0; i < shriekFreqs.length; i++) {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = i % 2 === 0 ? 'sawtooth' : 'square';
+            osc.frequency.setValueAtTime(shriekFreqs[i][0], now);
+            osc.frequency.exponentialRampToValueAtTime(shriekFreqs[i][1], now + dur * 0.92);
+            osc.detune.setValueAtTime((i - 2) * 28, now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.18, now + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.96);
+            osc.connect(g);
+            g.connect(shaper);
+            osc.start(now);
+            osc.stop(now + dur + 0.02);
+        }
+
+        // 3. Metallic screech (high-Q sweeping noise + dissonant metallic ring)
+        const noiseSrc = ctx.createBufferSource();
+        noiseSrc.buffer = this._getNoiseBuffer(ctx);
+        const screechFilter = ctx.createBiquadFilter();
+        screechFilter.type = 'bandpass';
+        screechFilter.frequency.setValueAtTime(3900, now);
+        screechFilter.frequency.exponentialRampToValueAtTime(1450, now + 0.92);
+        screechFilter.Q.setValueAtTime(5.5, now);
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.0001, now);
+        noiseGain.gain.linearRampToValueAtTime(0.55, now + 0.01);
+        noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
+
+        noiseSrc.connect(screechFilter);
+        screechFilter.connect(noiseGain);
+        noiseGain.connect(shaper);
+        noiseSrc.start(now, Math.random() * 0.4);
+        noiseSrc.stop(now + dur + 0.02);
+
+        const ringFreqs = [2480, 2635];
+        for (let i = 0; i < ringFreqs.length; i++) {
+            const ring = ctx.createOscillator();
+            const rg = ctx.createGain();
+            ring.type = 'triangle';
+            ring.frequency.setValueAtTime(ringFreqs[i], now);
+            ring.frequency.exponentialRampToValueAtTime(ringFreqs[i] * 0.72, now + 0.9);
+            rg.gain.setValueAtTime(0.0001, now);
+            rg.gain.linearRampToValueAtTime(0.22, now + 0.008);
+            rg.gain.exponentialRampToValueAtTime(0.0001, now + 0.92);
+            ring.connect(rg);
+            rg.connect(limiter);
+            ring.start(now);
+            ring.stop(now + 0.95);
+        }
+    },
+
+    playPoop() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Wet cartoonish squelch
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.13,
+            filterType: 'bandpass',
+            filterFreq: 1450,
+            filterFreqEnd: 290,
+            filterQ: 4.8,
+            volume: 0.24,
+            attack: 0.006
+        });
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.11,
+            type: 'sawtooth',
+            freq: 230,
+            freqEnd: 88,
+            filterFreq: 680,
+            filterFreqEnd: 200,
+            filterQ: 4.0,
+            volume: 0.16,
+            attack: 0.005
+        });
+
+        // Descending cartoonish wet plop
+        this._tone(ctx, {
+            startTime: now + 0.09,
+            duration: 0.14,
+            type: 'sine',
+            freq: 360,
+            freqEnd: 110,
+            volume: 0.24,
+            attack: 0.004
+        });
+        this._tone(ctx, {
+            startTime: now + 0.17,
+            duration: 0.075,
+            type: 'sine',
+            freq: 175,
+            freqEnd: 410,
+            volume: 0.13,
+            attack: 0.003
+        });
+    },
+
+    playSigeonWorm() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const dur = 2.5;
+
+        // Heavenly angelic/dramatic holy-choir-like sustained synth chord (D major 9)
+        const choirNotes = [146.83, 220.0, 293.66, 369.99, 440.0, 587.33, 659.25, 739.99];
+        const choirFilter = ctx.createBiquadFilter();
+        choirFilter.type = 'lowpass';
+        choirFilter.frequency.setValueAtTime(900, now);
+        choirFilter.frequency.exponentialRampToValueAtTime(2400, now + 0.85);
+        choirFilter.frequency.exponentialRampToValueAtTime(1100, now + dur);
+        choirFilter.Q.setValueAtTime(1.4, now);
+
+        const choirGain = ctx.createGain();
+        choirGain.gain.setValueAtTime(0.0001, now);
+        choirGain.gain.linearRampToValueAtTime(0.45, now + 0.42);
+        choirGain.gain.setValueAtTime(0.42, now + 1.75);
+        choirGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        choirFilter.connect(choirGain);
+        choirGain.connect(ctx.destination);
+
+        // Gentle vocal vibrato LFO
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(4.8, now);
+        lfoGain.gain.setValueAtTime(6.5, now);
+        lfo.connect(lfoGain);
+        lfo.start(now);
+        lfo.stop(now + dur + 0.05);
+
+        for (let i = 0; i < choirNotes.length; i++) {
+            const baseFreq = choirNotes[i];
+            const detunes = [-8, 8];
+            for (let d = 0; d < detunes.length; d++) {
+                const osc = ctx.createOscillator();
+                const voiceGain = ctx.createGain();
+                osc.type = (i < 2) ? 'triangle' : (d === 0 ? 'sawtooth' : 'sine');
+                osc.frequency.setValueAtTime(baseFreq, now);
+                osc.detune.setValueAtTime(detunes[d], now);
+                lfoGain.connect(osc.detune);
+
+                voiceGain.gain.setValueAtTime(i < 2 ? 0.14 : (d === 0 ? 0.055 : 0.095), now);
+                osc.connect(voiceGain);
+                voiceGain.connect(choirFilter);
+                osc.start(now + i * 0.025);
+                osc.stop(now + dur + 0.05);
+            }
+        }
+
+        // Majestic airy halo shimmer + tiny angelic harp sparkle
+        const sparkles = [880.0, 1174.66, 1318.51, 1479.98, 1760.0];
+        for (let i = 0; i < sparkles.length; i++) {
+            this._tone(ctx, {
+                startTime: now + 0.35 + i * 0.11,
+                duration: 0.95,
+                type: 'sine',
+                freq: sparkles[i],
+                detune: (i % 2 === 0 ? 4 : -4),
+                volume: 0.055,
+                attack: 0.03
+            });
+        }
     }
 };

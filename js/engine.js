@@ -179,25 +179,48 @@ const engine = {
                 }
             }
 
-            // 2. Check regular squad pigeons for fun jump & flip interaction
+            // 2. Check regular squad pigeons for click interactions (NO turning!)
             let hitPigeon = false;
             for (let i = 0; i < _this.pigeonGroups.length; i++) {
                 const p = _this.pigeonGroups[i];
                 const pHits = raycaster.intersectObject(p, true);
                 if (pHits.length > 0) {
-                    p.userData.jumpVelocity = 4.6;
-                    p.userData.rotationSpeed = Math.PI * 2.2;
-                    if (typeof sfx !== 'undefined' && sfx && typeof sfx.playJump === 'function') {
-                        sfx.playJump();
+                    p.userData.rotationSpeed = 0;
+                    const roll = Math.random() * 101;
+                    if (roll < 1) {
+                        // 1% chance: Sigeon Worm Pigeon picture for 3 seconds
+                        if (typeof ui !== 'undefined' && typeof ui.triggerSigeonWorm === 'function') {
+                            ui.triggerSigeonWorm();
+                        }
+                    } else if (roll < 6) {
+                        // 5% chance: Very scary pigeon face jumpscare
+                        if (typeof ui !== 'undefined' && typeof ui.triggerScaryJumpscare === 'function') {
+                            ui.triggerScaryJumpscare();
+                        }
+                    } else if (roll < 26) {
+                        // 20% chance: Pigeon poops!
+                        _this.spawnPigeonPoop(p, clientX, clientY);
+                    } else if (roll < 51) {
+                        // 25% chance: Jumpscare with this pigeon's face
+                        if (typeof ui !== 'undefined' && typeof ui.triggerPigeonJumpscare === 'function') {
+                            ui.triggerPigeonJumpscare(p.userData.type || 'base');
+                        }
+                    } else {
+                        // 50% chance: Pigeon jumps straight up (no turning)
+                        p.userData.jumpVelocity = 4.6;
+                        p.userData.rotationSpeed = 0;
+                        if (typeof sfx !== 'undefined' && sfx && typeof sfx.playJump === 'function') {
+                            sfx.playJump();
+                        }
                     }
                     hitPigeon = true;
                     break;
                 }
             }
 
-            // 3. Default mining logic if rock hit or general tap
+            // 3. Default mining logic if rock hit or tap didn't hit a pigeon
             const mineHits = _this.mineBlock ? raycaster.intersectObject(_this.mineBlock, true) : [];
-            if (mineHits.length > 0 || (mouse.y > -0.35 && mouse.y < 0.65) || !hitPigeon) {
+            if (mineHits.length > 0 || !hitPigeon) {
                 if (typeof game !== 'undefined' && game.mine) {
                     game.mine(clientX, clientY);
                 }
@@ -274,7 +297,7 @@ const engine = {
         rimLight.position.set(-4, 4, -4);
         iconScene.add(hemi, keyLight, warmAccent, rimLight);
 
-        const keys = Object.keys(PIGEON_TYPES).filter(function (k) { return k !== 'base'; });
+        const keys = Object.keys(PIGEON_TYPES);
         let index = 0;
         const _this = this;
 
@@ -841,6 +864,7 @@ const engine = {
                 pg.position.set(posX, 0, posZ);
                 pg.rotation.y = faceAngle;
 
+                pg.userData.type = item.type;
                 pg.userData.initialY = 0;
                 pg.userData.homeX = posX;
                 pg.userData.homeZ = posZ;
@@ -1439,6 +1463,21 @@ const engine = {
                 p.scale.multiplyScalar(Math.pow(0.18, delta));
                 p.material.opacity = ratio * 0.9;
                 p.rotation.y += delta * 6;
+            } else if (pud.isPoop) {
+                if (!pud.landed) {
+                    pud.velocity.y -= 16 * delta;
+                    if (p.position.y <= 0.03) {
+                        p.position.y = 0.03;
+                        pud.velocity.set(0, 0, 0);
+                        pud.landed = true;
+                        p.scale.set(1.65, 0.16, 1.65);
+                    }
+                } else if (pud.life < 1.5) {
+                    const fade = Math.max(0, pud.life / 1.5);
+                    p.traverse(function (ch) {
+                        if (ch.material) ch.material.opacity = fade * 0.95;
+                    });
+                }
             } else {
                 // Bouncing crystal shard physics
                 pud.velocity.y -= 15.5 * delta;
@@ -1456,8 +1495,12 @@ const engine = {
             }
 
             if (pud.life <= 0 || ((pud.isFireP || pud.isFireBreath) && p.position.y < -1)) {
-                if (p.material) p.material.dispose();
-                if (p.geometry && !pud.sharedGeo) p.geometry.dispose();
+                if (pud.isPoop) {
+                    this.disposeHierarchy(p);
+                } else {
+                    if (p.material) p.material.dispose();
+                    if (p.geometry && !pud.sharedGeo) p.geometry.dispose();
+                }
                 this.scene.remove(p);
                 this.particles.splice(i, 1);
             }
@@ -1470,6 +1513,62 @@ const engine = {
             } catch (e) {
                 // Ignore transient render errors
             }
+        }
+    },
+
+    spawnPigeonPoop: function (pg, clientX, clientY) {
+        if (!this.scene || !pg) return;
+
+        // Place behind the pigeon based on its facing angle
+        const rotY = pg.rotation.y || 0;
+        const backX = -Math.sin(rotY);
+        const backZ = -Math.cos(rotY);
+
+        const poopGroup = new THREE.Group();
+        const whiteMat = new THREE.MeshStandardMaterial({
+            color: 0xf8fafc,
+            roughness: 0.25,
+            metalness: 0.05,
+            transparent: true,
+            opacity: 0.95
+        });
+        const darkMat = new THREE.MeshStandardMaterial({
+            color: 0x4b5320,
+            roughness: 0.35,
+            metalness: 0.05,
+            transparent: true,
+            opacity: 0.95
+        });
+
+        const baseBlob = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), whiteMat);
+        baseBlob.scale.set(1.15, 0.85, 1.15);
+        const centerDot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), darkMat);
+        centerDot.position.set(0.02, 0.05, 0.01);
+        const sideDrop = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), whiteMat);
+        sideDrop.position.set(-0.11, -0.02, 0.07);
+        poopGroup.add(baseBlob, centerDot, sideDrop);
+
+        poopGroup.position.set(
+            pg.position.x + backX * 0.55,
+            pg.position.y + 0.42,
+            pg.position.z + backZ * 0.55
+        );
+        poopGroup.userData = {
+            velocity: new THREE.Vector3(backX * 1.1 + (Math.random() - 0.5) * 0.4, 0.8, backZ * 1.1 + (Math.random() - 0.5) * 0.4),
+            life: 7.5,
+            maxLife: 7.5,
+            isPoop: true,
+            landed: false
+        };
+
+        this.scene.add(poopGroup);
+        this.particles.push(poopGroup);
+
+        if (typeof sfx !== 'undefined' && sfx && typeof sfx.playPoop === 'function') {
+            sfx.playPoop();
+        }
+        if (typeof ui !== 'undefined' && typeof ui.showFloatingText === 'function') {
+            ui.showFloatingText(clientX, clientY - 20, '💩 *splat*', false, false);
         }
     },
 

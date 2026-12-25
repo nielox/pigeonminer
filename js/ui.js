@@ -2,6 +2,9 @@
 const ui = {
     _toastTimer: null,
     _flashTimer: null,
+    _pigeonJumpscareTimer: null,
+    _scaryJumpscareTimer: null,
+    _sigeonWormTimer: null,
 
     formatNumber: function(num) {
         if (typeof num !== 'number' || isNaN(num)) return '0';
@@ -171,6 +174,85 @@ const ui = {
         this._flashTimer = setTimeout(function() {
             flash.classList.remove('active');
         }, 1400);
+    },
+
+    triggerPigeonJumpscare: function(type) {
+        const overlay = document.getElementById('jumpscare-pigeon-overlay');
+        const img = document.getElementById('jumpscare-pigeon-img');
+        if (img) {
+            let src = (typeof PIGEON_TYPES !== 'undefined' && PIGEON_TYPES[type] && PIGEON_TYPES[type].iconUrl)
+                ? PIGEON_TYPES[type].iconUrl
+                : '';
+            if (!src || type === 'base') {
+                if (typeof engine !== 'undefined' && typeof engine.capturePigeonFace === 'function') {
+                    try {
+                        src = engine.capturePigeonFace(type) || src;
+                    } catch (e) {}
+                }
+            }
+            if (!src) {
+                src = "data:image/svg+xml;utf8," + encodeURIComponent(
+                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' +
+                    '<circle cx="100" cy="100" r="88" fill="#64748b" stroke="#f8fafc" stroke-width="6"/>' +
+                    '<circle cx="70" cy="82" r="20" fill="#facc15"/><circle cx="130" cy="82" r="20" fill="#facc15"/>' +
+                    '<circle cx="70" cy="82" r="9" fill="#0f172a"/><circle cx="130" cy="82" r="9" fill="#0f172a"/>' +
+                    '<polygon points="100,96 78,128 122,128" fill="#f97316"/>' +
+                    '</svg>'
+                );
+            }
+            img.src = src;
+        }
+        if (overlay) {
+            overlay.classList.remove('active');
+            void overlay.offsetWidth;
+            overlay.classList.add('active');
+            if (this._pigeonJumpscareTimer) clearTimeout(this._pigeonJumpscareTimer);
+            this._pigeonJumpscareTimer = setTimeout(function() {
+                overlay.classList.remove('active');
+            }, 900);
+        }
+        if (typeof sfx !== 'undefined' && typeof sfx.playPigeonJumpscare === 'function') {
+            sfx.playPigeonJumpscare();
+        }
+        if (typeof engine !== 'undefined') {
+            engine.shakeIntensity = Math.max(engine.shakeIntensity || 0, 0.9);
+        }
+    },
+
+    triggerScaryJumpscare: function() {
+        const overlay = document.getElementById('jumpscare-scary-overlay');
+        if (overlay) {
+            overlay.classList.remove('active');
+            void overlay.offsetWidth;
+            overlay.classList.add('active');
+            if (this._scaryJumpscareTimer) clearTimeout(this._scaryJumpscareTimer);
+            this._scaryJumpscareTimer = setTimeout(function() {
+                overlay.classList.remove('active');
+            }, 1150);
+        }
+        if (typeof sfx !== 'undefined' && typeof sfx.playScaryJumpscare === 'function') {
+            sfx.playScaryJumpscare();
+        }
+        if (typeof engine !== 'undefined') {
+            engine.shakeIntensity = Math.max(engine.shakeIntensity || 0, 1.8);
+        }
+    },
+
+    triggerSigeonWorm: function() {
+        const overlay = document.getElementById('sigeon-worm-overlay');
+        if (overlay) {
+            overlay.classList.remove('active');
+            void overlay.offsetWidth;
+            overlay.classList.add('active');
+            if (this._sigeonWormTimer) clearTimeout(this._sigeonWormTimer);
+            this._sigeonWormTimer = setTimeout(function() {
+                overlay.classList.remove('active');
+            }, 3000);
+        }
+        if (typeof sfx !== 'undefined' && typeof sfx.playSigeonWorm === 'function') {
+            sfx.playSigeonWorm();
+        }
+        this.showToast('🪱 YOU FOUND THE 1% SIGEON WORM PIGEON! 🐦');
     },
 
     showFloatingText: function(x, y, text, isCrit = false, isBread = false) {

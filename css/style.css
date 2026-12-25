@@ -197,6 +197,175 @@ button,
 }
 
 /* ============================================================
+   PIGEON CLICK EVENT OVERLAYS (JUMPSCARES & SIGEON WORM)
+   ============================================================ */
+
+.fx-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 500;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.fx-overlay.active {
+    display: flex;
+}
+
+/* 1. Comedic Pigeon Jumpscare */
+#jumpscare-pigeon-overlay.active {
+    background: radial-gradient(circle at center, rgba(15, 23, 42, 0.2) 15%, rgba(2, 6, 23, 0.92) 100%);
+    animation: pigeonVignetteFlash 0.9s ease-out forwards;
+}
+
+#jumpscare-pigeon-img {
+    width: 85vmin;
+    height: 85vmin;
+    object-fit: contain;
+    filter: drop-shadow(0 0 36px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 18px rgba(250, 204, 21, 0.45));
+    will-change: transform, opacity;
+}
+
+#jumpscare-pigeon-overlay.active #jumpscare-pigeon-img {
+    animation: pigeonSlamShake 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes pigeonVignetteFlash {
+    0% { opacity: 0; }
+    12% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@keyframes pigeonSlamShake {
+    0%   { transform: scale(0.15) rotate(-14deg); opacity: 0.2; }
+    12%  { transform: scale(1.38) rotate(8deg) translate(-16px, -10px); opacity: 1; }
+    20%  { transform: scale(1.32) rotate(-9deg) translate(18px, 12px); }
+    28%  { transform: scale(1.36) rotate(7deg) translate(-14px, 10px); }
+    36%  { transform: scale(1.30) rotate(-6deg) translate(15px, -12px); }
+    44%  { transform: scale(1.35) rotate(6deg) translate(-12px, 8px); }
+    54%  { transform: scale(1.31) rotate(-5deg) translate(10px, -8px); }
+    64%  { transform: scale(1.34) rotate(4deg) translate(-8px, 6px); }
+    76%  { transform: scale(1.28) rotate(-2deg) translate(4px, -4px); opacity: 1; }
+    100% { transform: scale(1.35) rotate(0deg) translate(0, 0); opacity: 0; }
+}
+
+/* 2. Terrifying Scary Pigeon Jumpscare */
+#jumpscare-scary-overlay.active {
+    background: #000000;
+    animation: horrorStrobe 0.14s steps(2, end) infinite;
+}
+
+#jumpscare-scary-img {
+    width: 100vw;
+    height: 100vh;
+    object-fit: cover;
+    will-change: transform, filter, opacity;
+}
+
+#jumpscare-scary-overlay.active #jumpscare-scary-img {
+    animation: scaryShake 1.15s cubic-bezier(0.12, 0.92, 0.22, 1) forwards;
+}
+
+@keyframes horrorStrobe {
+    0%   { background-color: #000000; }
+    50%  { background-color: #b91c1c; }
+    100% { background-color: #090000; }
+}
+
+@keyframes scaryShake {
+    0%   { transform: scale(0.55) rotate(-8deg); filter: contrast(2.6) brightness(2.0) saturate(1.8); opacity: 0.4; }
+    8%   { transform: scale(1.18) translate(-28px, 18px) rotate(5deg); filter: contrast(2.2) brightness(1.6) saturate(1.6); opacity: 1; }
+    16%  { transform: scale(1.14) translate(30px, -22px) rotate(-6deg); filter: contrast(1.8) brightness(0.95) saturate(2.0); }
+    24%  { transform: scale(1.22) translate(-24px, -18px) rotate(6deg); filter: contrast(2.5) brightness(1.8) saturate(1.5); }
+    32%  { transform: scale(1.12) translate(26px, 24px) rotate(-5deg); filter: contrast(1.9) brightness(1.1) saturate(1.9); }
+    42%  { transform: scale(1.20) translate(-22px, 16px) rotate(4deg); filter: contrast(2.4) brightness(1.7) saturate(1.7); }
+    52%  { transform: scale(1.15) translate(20px, -20px) rotate(-4deg); filter: contrast(1.8) brightness(0.9) saturate(2.1); }
+    64%  { transform: scale(1.18) translate(-16px, -12px) rotate(3deg); filter: contrast(2.2) brightness(1.5) saturate(1.6); }
+    76%  { transform: scale(1.14) translate(14px, 12px) rotate(-3deg); filter: contrast(1.9) brightness(1.15) saturate(1.5); opacity: 1; }
+    88%  { transform: scale(1.16) translate(-8px, 6px) rotate(1deg); filter: contrast(2.0) brightness(1.3); opacity: 0.85; }
+    100% { transform: scale(1.08) translate(0, 0) rotate(0deg); filter: contrast(1.4) brightness(0.6); opacity: 0; }
+}
+
+/* 3. Ultra-Rare 1% Sigeon Worm Pigeon Overlay */
+#sigeon-worm-overlay.active {
+    background: radial-gradient(circle at center, rgba(254, 240, 138, 0.56) 0%, rgba(245, 158, 11, 0.34) 40%, rgba(15, 23, 42, 0.82) 100%);
+    animation: sigeonBackdropGlow 3s ease-in-out forwards;
+}
+
+.sigeon-worm-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 18px 22px 20px 22px;
+    border-radius: 26px;
+    background: linear-gradient(155deg, rgba(66, 32, 6, 0.92) 0%, rgba(15, 23, 42, 0.94) 100%);
+    border: 3.5px solid #fde047;
+    box-shadow:
+        0 0 35px rgba(250, 204, 21, 0.85),
+        0 0 80px rgba(245, 158, 11, 0.55),
+        inset 0 0 24px rgba(254, 240, 138, 0.3);
+    max-width: min(88vw, 440px);
+    text-align: center;
+}
+
+#sigeon-worm-overlay.active .sigeon-worm-card {
+    animation: sigeonAppear 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sigeon-worm-card img {
+    display: block;
+    width: min(74vw, 340px);
+    max-height: 58vh;
+    object-fit: contain;
+    border-radius: 18px;
+    border: 2px solid rgba(254, 240, 138, 0.75);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75), 0 0 22px rgba(250, 204, 21, 0.45);
+    background: rgba(15, 23, 42, 0.6);
+}
+
+.sigeon-worm-caption {
+    font-size: clamp(1.05rem, 3.8vw, 1.45rem);
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, #fef08a 0%, #f59e0b 25%, #ffffff 50%, #facc15 75%, #fef08a 100%);
+    background-size: 220% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.85));
+    animation: sigeonShimmer 1.6s linear infinite;
+}
+
+@keyframes sigeonBackdropGlow {
+    0%   { opacity: 0; }
+    12%  { opacity: 1; }
+    85%  { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@keyframes sigeonAppear {
+    0%   { transform: scale(0.35) translateY(28px); opacity: 0; }
+    14%  { transform: scale(1.05) translateY(-4px); opacity: 1; }
+    22%  { transform: scale(1) translateY(0); opacity: 1; }
+    86%  { transform: scale(1.02) translateY(-2px); opacity: 1; }
+    100% { transform: scale(0.92) translateY(12px); opacity: 0; }
+}
+
+@keyframes sigeonShimmer {
+    0%   { background-position: 0% center; }
+    100% { background-position: 220% center; }
+}
+
+/* ============================================================
    HUD LAYER & TOP BAR
    ============================================================ */
 
