@@ -1,0 +1,584 @@
+// Procedural Web Audio API Sound Synthesizer for Pigeon Miner 3D
+const sfx = {
+    _ctx: null,
+    _noiseBuf: null,
+    _muted: (function () {
+        try {
+            return localStorage.getItem('pigeonMinerMuted') === 'true';
+        } catch (e) {
+            return false;
+        }
+    })(),
+
+    init() {
+        try {
+            if (!this._ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return null;
+                this._ctx = new AudioCtx();
+            }
+            if (this._ctx.state === 'suspended') {
+                this._ctx.resume().catch(function () {});
+            }
+            return this._ctx;
+        } catch (e) {
+            return null;
+        }
+    },
+
+    isMuted() {
+        return !!this._muted;
+    },
+
+    toggleMute() {
+        this._muted = !this._muted;
+        try {
+            localStorage.setItem('pigeonMinerMuted', this._muted ? 'true' : 'false');
+        } catch (e) {}
+        return this._muted;
+    },
+
+    _ready() {
+        if (this._muted) return null;
+        const ctx = this.init();
+        if (!ctx) return null;
+        return ctx;
+    },
+
+    _getNoiseBuffer(ctx) {
+        if (this._noiseBuf && this._noiseBuf.sampleRate === ctx.sampleRate) {
+            return this._noiseBuf;
+        }
+        const length = Math.floor(ctx.sampleRate * 2.0);
+        const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+        this._noiseBuf = buffer;
+        return buffer;
+    },
+
+    _tone(ctx, opts) {
+        const now = opts.startTime !== undefined ? opts.startTime : ctx.currentTime;
+        const dur = opts.duration || 0.15;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = opts.type || 'sine';
+        osc.frequency.setValueAtTime(Math.max(20, opts.freq || 440), now);
+        if (opts.freqEnd !== undefined) {
+            if (opts.linear) {
+                osc.frequency.linearRampToValueAtTime(Math.max(20, opts.freqEnd), now + dur);
+            } else {
+                osc.frequency.exponentialRampToValueAtTime(Math.max(20, opts.freqEnd), now + dur);
+            }
+        }
+        if (opts.detune) {
+            osc.detune.setValueAtTime(opts.detune, now);
+        }
+
+        const vol = Math.max(0.0002, opts.volume || 0.15);
+        const attack = opts.attack !== undefined ? opts.attack : 0.005;
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + attack);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        if (opts.filterFreq) {
+            const filter = ctx.createBiquadFilter();
+            filter.type = opts.filterType || 'lowpass';
+            filter.frequency.setValueAtTime(opts.filterFreq, now);
+            if (opts.filterFreqEnd) {
+                filter.frequency.exponentialRampToValueAtTime(Math.max(20, opts.filterFreqEnd), now + dur);
+            }
+            if (opts.filterQ) filter.Q.setValueAtTime(opts.filterQ, now);
+            osc.connect(filter);
+            filter.connect(gain);
+        } else {
+            osc.connect(gain);
+        }
+
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+    },
+
+    _noise(ctx, opts) {
+        const now = opts.startTime !== undefined ? opts.startTime : ctx.currentTime;
+        const dur = opts.duration || 0.1;
+        const src = ctx.createBufferSource();
+        src.buffer = this._getNoiseBuffer(ctx);
+        src.loop = dur > 1.8;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = opts.filterType || 'bandpass';
+        filter.frequency.setValueAtTime(opts.filterFreq || 1200, now);
+        if (opts.filterFreqEnd) {
+            filter.frequency.exponentialRampToValueAtTime(Math.max(40, opts.filterFreqEnd), now + dur);
+        }
+        filter.Q.setValueAtTime(opts.filterQ !== undefined ? opts.filterQ : 1.0, now);
+
+        const gain = ctx.createGain();
+        const vol = Math.max(0.0002, opts.volume || 0.12);
+        const attack = opts.attack !== undefined ? opts.attack : 0.004;
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + attack);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        src.start(now, Math.random() * 0.5);
+        src.stop(now + dur + 0.02);
+    },
+
+    playMine(combo, isCrit) {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const c = Math.min(Math.max(0, combo || 0), 24);
+        const pitchMult = Math.pow(1.032, c);
+
+        // Crisp percussive stone tap
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.055,
+            filterType: 'bandpass',
+            filterFreq: 1900 + Math.random() * 350,
+            filterQ: 1.8,
+            volume: isCrit ? 0.22 : 0.14,
+            attack: 0.002
+        });
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.065,
+            type: 'triangle',
+            freq: 210 * (0.95 + Math.random() * 0.1),
+            freqEnd: 75,
+            volume: isCrit ? 0.24 : 0.16,
+            attack: 0.002
+        });
+
+        // Crystal chime rising gently with combo
+        const chimeFreq = 660 * pitchMult;
+        this._tone(ctx, {
+            startTime: now + 0.008,
+            duration: 0.16,
+            type: 'sine',
+            freq: chimeFreq,
+            freqEnd: chimeFreq * 1.015,
+            volume: 0.09,
+            attack: 0.004
+        });
+        this._tone(ctx, {
+            startTime: now + 0.012,
+            duration: 0.11,
+            type: 'triangle',
+            freq: chimeFreq * 2,
+            volume: 0.04,
+            attack: 0.003
+        });
+
+        // Critical hit: punchy resonant sub-bass impact + shimmering high chord
+        if (isCrit) {
+            this._tone(ctx, {
+                startTime: now,
+                duration: 0.28,
+                type: 'sine',
+                freq: 135,
+                freqEnd: 38,
+                volume: 0.34,
+                attack: 0.003
+            });
+            const critNotes = [1046.5, 1318.5, 1568.0, 2093.0];
+            for (let i = 0; i < critNotes.length; i++) {
+                this._tone(ctx, {
+                    startTime: now + 0.015 + i * 0.022,
+                    duration: 0.32,
+                    type: i % 2 === 0 ? 'sine' : 'triangle',
+                    freq: critNotes[i] * Math.min(1.25, pitchMult * 0.95 + 0.05),
+                    detune: (i - 1.5) * 6,
+                    volume: 0.075,
+                    attack: 0.005
+                });
+            }
+        }
+    },
+
+    playSell() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        for (let i = 0; i < notes.length; i++) {
+            const t = now + i * 0.048;
+            this._tone(ctx, {
+                startTime: t,
+                duration: 0.19,
+                type: 'sine',
+                freq: notes[i],
+                volume: 0.11,
+                attack: 0.004
+            });
+            this._tone(ctx, {
+                startTime: t,
+                duration: 0.12,
+                type: 'triangle',
+                freq: notes[i] * 2,
+                volume: 0.035,
+                attack: 0.003
+            });
+        }
+    },
+
+    playUpgrade() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        // Ascending two-tone chime with bright harmonic sparkle
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.16,
+            type: 'triangle',
+            freq: 523.25,
+            volume: 0.14,
+            attack: 0.005
+        });
+        this._tone(ctx, {
+            startTime: now + 0.085,
+            duration: 0.30,
+            type: 'triangle',
+            freq: 783.99,
+            volume: 0.16,
+            attack: 0.005
+        });
+        this._tone(ctx, {
+            startTime: now + 0.085,
+            duration: 0.28,
+            type: 'sine',
+            freq: 1567.98,
+            volume: 0.06,
+            attack: 0.006
+        });
+    },
+
+    playTick() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.018,
+            filterType: 'highpass',
+            filterFreq: 2600,
+            filterQ: 2.2,
+            volume: 0.09,
+            attack: 0.001
+        });
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.025,
+            type: 'square',
+            freq: 1150,
+            freqEnd: 520,
+            volume: 0.045,
+            attack: 0.001
+        });
+    },
+
+    playUnlock(rarity) {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const r = (rarity || 'common').toLowerCase();
+
+        if (r === 'ultimate') {
+            // Epic deep cinematic dragon roar rumble
+            this._noise(ctx, {
+                startTime: now,
+                duration: 1.15,
+                filterType: 'lowpass',
+                filterFreq: 420,
+                filterFreqEnd: 110,
+                filterQ: 3.5,
+                volume: 0.32,
+                attack: 0.06
+            });
+            this._tone(ctx, {
+                startTime: now,
+                duration: 1.0,
+                type: 'sawtooth',
+                freq: 92,
+                freqEnd: 42,
+                filterFreq: 320,
+                filterFreqEnd: 95,
+                filterQ: 2.8,
+                volume: 0.22,
+                attack: 0.04
+            });
+            this._tone(ctx, {
+                startTime: now + 0.02,
+                duration: 0.95,
+                type: 'sine',
+                freq: 62,
+                freqEnd: 32,
+                volume: 0.30,
+                attack: 0.03
+            });
+
+            // Blazing triumphant major chord fanfare (C major brassy arpeggio + grand chord)
+            const fanfare = [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
+            for (let i = 0; i < fanfare.length; i++) {
+                const t = now + 0.18 + i * 0.065;
+                this._tone(ctx, {
+                    startTime: t,
+                    duration: 0.65,
+                    type: 'sawtooth',
+                    freq: fanfare[i],
+                    filterFreq: 2400,
+                    filterFreqEnd: 900,
+                    volume: 0.085,
+                    attack: 0.015
+                });
+                this._tone(ctx, {
+                    startTime: t,
+                    duration: 0.75,
+                    type: 'triangle',
+                    freq: fanfare[i] * 2,
+                    detune: 5,
+                    volume: 0.045,
+                    attack: 0.01
+                });
+            }
+            // Final triumphant chord bloom
+            const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+            for (let i = 0; i < chord.length; i++) {
+                this._tone(ctx, {
+                    startTime: now + 0.62,
+                    duration: 1.15,
+                    type: i < 3 ? 'sawtooth' : 'sine',
+                    freq: chord[i],
+                    detune: (i % 2 === 0 ? 1 : -1) * 6,
+                    filterFreq: 2800,
+                    filterFreqEnd: 1100,
+                    volume: i < 3 ? 0.07 : 0.08,
+                    attack: 0.03
+                });
+            }
+            return;
+        }
+
+        if (r === 'mythic' || r === 'secret' || r === 'silent') {
+            // Dramatic shimmer chord
+            this._tone(ctx, {
+                startTime: now,
+                duration: 0.75,
+                type: 'sine',
+                freq: 130.81,
+                freqEnd: 98.0,
+                volume: 0.18,
+                attack: 0.02
+            });
+            const notes = [392.0, 493.88, 587.33, 739.99, 987.77, 1174.66, 1479.98];
+            for (let i = 0; i < notes.length; i++) {
+                const t = now + i * 0.055;
+                this._tone(ctx, {
+                    startTime: t,
+                    duration: 0.85,
+                    type: 'sine',
+                    freq: notes[i],
+                    detune: -7,
+                    volume: 0.08,
+                    attack: 0.015
+                });
+                this._tone(ctx, {
+                    startTime: t + 0.01,
+                    duration: 0.85,
+                    type: 'triangle',
+                    freq: notes[i],
+                    detune: 7,
+                    volume: 0.055,
+                    attack: 0.015
+                });
+            }
+            return;
+        }
+
+        if (r === 'epic' || r === 'legendary') {
+            // Heroic arpeggio
+            const notes = r === 'legendary'
+                ? [392.0, 493.88, 587.33, 783.99, 987.77, 1174.66]
+                : [349.23, 440.0, 523.25, 698.46, 880.0];
+            for (let i = 0; i < notes.length; i++) {
+                const t = now + i * 0.065;
+                this._tone(ctx, {
+                    startTime: t,
+                    duration: 0.42,
+                    type: 'triangle',
+                    freq: notes[i],
+                    volume: 0.12,
+                    attack: 0.008
+                });
+                this._tone(ctx, {
+                    startTime: t,
+                    duration: 0.36,
+                    type: 'sine',
+                    freq: notes[i] * 2,
+                    volume: 0.04,
+                    attack: 0.006
+                });
+            }
+            return;
+        }
+
+        // Common / Rare: short pleasant chord
+        const chord = r === 'rare' ? [523.25, 659.25, 783.99, 1046.5] : [440.0, 554.37, 659.25];
+        for (let i = 0; i < chord.length; i++) {
+            this._tone(ctx, {
+                startTime: now + i * 0.035,
+                duration: 0.30,
+                type: 'triangle',
+                freq: chord[i],
+                volume: 0.11,
+                attack: 0.006
+            });
+        }
+    },
+
+    playGolden() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const sparkle = [880, 1108.73, 1318.51, 1760, 2217.46, 2637.02];
+        for (let i = 0; i < sparkle.length; i++) {
+            const t = now + i * 0.042;
+            this._tone(ctx, {
+                startTime: t,
+                duration: 0.34,
+                type: 'sine',
+                freq: sparkle[i],
+                freqEnd: sparkle[i] * 1.03,
+                volume: 0.09,
+                attack: 0.004
+            });
+        }
+    },
+
+    playFireBreath() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        // Filtered white-noise whoosh
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.65,
+            filterType: 'bandpass',
+            filterFreq: 1400,
+            filterFreqEnd: 280,
+            filterQ: 1.2,
+            volume: 0.24,
+            attack: 0.04
+        });
+        // Low dragon flame rumble
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.6,
+            type: 'sawtooth',
+            freq: 105,
+            freqEnd: 46,
+            filterFreq: 260,
+            filterFreqEnd: 90,
+            volume: 0.14,
+            attack: 0.03
+        });
+    },
+
+    playJump() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.13,
+            type: 'sine',
+            freq: 340,
+            freqEnd: 760,
+            volume: 0.15,
+            attack: 0.005
+        });
+        this._tone(ctx, {
+            startTime: now + 0.02,
+            duration: 0.09,
+            type: 'triangle',
+            freq: 520,
+            freqEnd: 980,
+            volume: 0.06,
+            attack: 0.004
+        });
+    },
+
+    playAchievement() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        // Cheerful 3-note triumph jingle (C5 -> E5 -> G5 + C6 shimmer)
+        const notes = [523.25, 659.25, 783.99];
+        const times = [0, 0.095, 0.19];
+        const durs = [0.16, 0.16, 0.42];
+        for (let i = 0; i < 3; i++) {
+            this._tone(ctx, {
+                startTime: now + times[i],
+                duration: durs[i],
+                type: 'triangle',
+                freq: notes[i],
+                volume: 0.14,
+                attack: 0.006
+            });
+            this._tone(ctx, {
+                startTime: now + times[i],
+                duration: durs[i] * 0.9,
+                type: 'sine',
+                freq: notes[i] * 2,
+                volume: 0.05,
+                attack: 0.005
+            });
+        }
+        this._tone(ctx, {
+            startTime: now + 0.22,
+            duration: 0.45,
+            type: 'sine',
+            freq: 1046.5,
+            volume: 0.09,
+            attack: 0.008
+        });
+    },
+
+    playError() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.16,
+            type: 'sawtooth',
+            freq: 165,
+            freqEnd: 118,
+            filterFreq: 480,
+            volume: 0.11,
+            attack: 0.006
+        });
+        this._tone(ctx, {
+            startTime: now + 0.09,
+            duration: 0.15,
+            type: 'sawtooth',
+            freq: 135,
+            freqEnd: 98,
+            filterFreq: 420,
+            volume: 0.09,
+            attack: 0.006
+        });
+    }
+};

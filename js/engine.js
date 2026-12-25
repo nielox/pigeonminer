@@ -1,0 +1,1502 @@
+// --- THREE.JS 3D ENGINE ---
+const engine = {
+    scene: null,
+    camera: null,
+    renderer: null,
+    pigeonGroups: [],
+    dirLight: null,
+    ambientLight: null,
+    hemiLight: null,
+    backLight: null,
+    crystalLight: null,
+
+    mineBlock: null,
+    mineHalos: [],
+    groundMesh: null,
+    pedestalMesh: null,
+    envGroup: null,
+    envRocks: [],
+    envCrystals: [],
+    ambientMotes: null,
+    ambientMoteData: [],
+
+    particles: [],
+    shockwaves: [],
+    isAnimatingMine: false,
+    mineAnimationProgress: 0,
+    mineScale: 1,
+    mineScaleVel: 0,
+    crystalPulseBoost: 0,
+    clock: new THREE.Clock(),
+
+    shakeIntensity: 0,
+    goldenPigeon: null,
+    goldenActive: false,
+    goldenLife: 0,
+    goldenTrailTimer: 0,
+    autoTimer: 0,
+    _lastFireSfxTime: 0,
+
+    // Interactive orbit camera state
+    cameraAngle: 0,
+    targetCameraAngle: 0,
+    cameraRadius: 8.6,
+    cameraHeight: 4.3,
+    _isDragging: false,
+    _dragStartX: 0,
+    _dragStartY: 0,
+    _dragLastX: 0,
+    _dragDist: 0,
+    _activePointerId: null,
+
+    // Reusable scratch objects (zero per-frame GC churn)
+    _tmpVec: new THREE.Vector3(),
+    _tmpVec2: new THREE.Vector3(),
+    _mouthWorldPos: new THREE.Vector3(),
+    _mineTargetPos: new THREE.Vector3(0, 1.15, -2.5),
+    _tmpColorA: new THREE.Color(),
+    _tmpColorB: new THREE.Color(),
+    _fireColorYellow: new THREE.Color(0xfff3a0),
+    _fireColorOrange: new THREE.Color(0xff7b00),
+    _fireColorRed: new THREE.Color(0xdc2626),
+    _fireColorSmoke: new THREE.Color(0x1f2937),
+
+    // Shared particle geometries (never disposed per-particle)
+    _sharedShardGeo: null,
+    _sharedEmberGeo: null,
+    _sharedFlameGeo: null,
+    _sharedSparkGeo: null,
+
+    init: function () {
+        try {
+            const container = document.getElementById('game-canvas');
+            const w = window.innerWidth || window.screen.width || 800;
+            const h = window.innerHeight || window.screen.height || 600;
+
+            this.renderer = new THREE.WebGLRenderer({
+                antialias: true,
+                alpha: true,
+                powerPreference: 'high-performance'
+            });
+            this.renderer.setSize(w, h);
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
+            this.renderer.shadowMap.enabled = true;
+            this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            if (THREE.ACESFilmicToneMapping !== undefined) {
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 1.1;
+            }
+            container.appendChild(this.renderer.domElement);
+
+            // Init shared particle geometries once
+            this._sharedShardGeo = new THREE.DodecahedronGeometry(0.14, 0);
+            this._sharedEmberGeo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
+            this._sharedFlameGeo = new THREE.DodecahedronGeometry(0.16, 0);
+            this._sharedSparkGeo = new THREE.OctahedronGeometry(0.09, 0);
+
+            this.preloadIcons(function () {
+                engine.scene = new THREE.Scene();
+                engine.scene.background = new THREE.Color(0x0f172a);
+                engine.scene.fog = new THREE.FogExp2(0x0f172a, 0.018);
+
+                engine.camera = new THREE.PerspectiveCamera(56, w / h, 0.1, 120);
+                engine.camera.position.set(0, engine.cameraHeight, engine.cameraRadius);
+                engine.camera.lookAt(0, 1.0, -0.6);
+
+                engine.setupLighting();
+                engine.setupEnvironment();
+                engine.buildMine(GAME_STATE.currentMine || 0);
+                engine.loadSquad(GAME_STATE.equipped || ['base']);
+
+                window.addEventListener('resize', engine.onWindowResize.bind(engine));
+                setTimeout(function () { engine.onWindowResize(); }, 250);
+
+                engine._setupInputHandlers();
+
+                const loadScreen = document.getElementById('loading-screen');
+                const uiLayer = document.getElementById('ui-layer');
+                const mineHint = document.getElementById('mine-hint');
+                if (loadScreen) loadScreen.style.display = 'none';
+                if (uiLayer) uiLayer.style.display = 'flex';
+                if (mineHint) mineHint.style.display = 'block';
+
+                if (typeof animateLoop === 'function') {
+                    animateLoop();
+                } else {
+                    const fallbackLoop = function () {
+                        requestAnimationFrame(fallbackLoop);
+                        engine.update();
+                    };
+                    fallbackLoop();
+                }
+
+                if (window.Android && window.Android.onGameReady) {
+                    window.Android.onGameReady();
+                }
+            });
+        } catch (err) {
+            console.error('Engine Init Error:', err);
+            const ls = document.getElementById('loading-screen');
+            if (ls) {
+                ls.innerHTML = '<h2 style="color:#ef4444">Graphics Error: ' + err.message + '</h2>';
+            }
+        }
+    },
+
+    _setupInputHandlers: function () {
+        const catcher = document.getElementById('touch-catcher');
+        if (!catcher) return;
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        const _this = this;
+
+        const initAudioOnce = function () {
+            if (typeof sfx !== 'undefined' && sfx && typeof sfx.init === 'function') {
+                sfx.init();
+            }
+        };
+
+        const performTapAction = function (clientX, clientY) {
+            if (typeof isSpinning !== 'undefined' && isSpinning) return;
+            if (!_this.camera) return;
+
+            const vw = window.innerWidth || 1;
+            const vh = window.innerHeight || 1;
+            mouse.x = (clientX / vw) * 2 - 1;
+            mouse.y = -(clientY / vh) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, _this.camera);
+
+            // 1. Check Golden Pigeon first
+            if (_this.goldenActive && _this.goldenPigeon) {
+                const gpHits = raycaster.intersectObject(_this.goldenPigeon, true);
+                if (gpHits.length > 0) {
+                    if (typeof game !== 'undefined' && game.catchGoldenPigeon) {
+                        game.catchGoldenPigeon(clientX, clientY);
+                    }
+                    return;
+                }
+            }
+
+            // 2. Check regular squad pigeons for fun jump & flip interaction
+            let hitPigeon = false;
+            for (let i = 0; i < _this.pigeonGroups.length; i++) {
+                const p = _this.pigeonGroups[i];
+                const pHits = raycaster.intersectObject(p, true);
+                if (pHits.length > 0) {
+                    p.userData.jumpVelocity = 4.6;
+                    p.userData.rotationSpeed = Math.PI * 2.2;
+                    if (typeof sfx !== 'undefined' && sfx && typeof sfx.playJump === 'function') {
+                        sfx.playJump();
+                    }
+                    hitPigeon = true;
+                    break;
+                }
+            }
+
+            // 3. Default mining logic if rock hit or general tap
+            const mineHits = _this.mineBlock ? raycaster.intersectObject(_this.mineBlock, true) : [];
+            if (mineHits.length > 0 || (mouse.y > -0.35 && mouse.y < 0.65) || !hitPigeon) {
+                if (typeof game !== 'undefined' && game.mine) {
+                    game.mine(clientX, clientY);
+                }
+            }
+        };
+
+        // Ensure first touch also initializes audio on iOS/mobile Safari
+        catcher.addEventListener('touchstart', function () {
+            initAudioOnce();
+        }, { passive: true });
+
+        catcher.addEventListener('pointerdown', function (e) {
+            initAudioOnce();
+            if (typeof isSpinning !== 'undefined' && isSpinning) return;
+            if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+
+            _this._isDragging = true;
+            _this._activePointerId = e.pointerId;
+            _this._dragStartX = e.clientX;
+            _this._dragStartY = e.clientY;
+            _this._dragLastX = e.clientX;
+            _this._dragDist = 0;
+        });
+
+        window.addEventListener('pointermove', function (e) {
+            if (!_this._isDragging) return;
+            if (_this._activePointerId !== null && e.pointerId !== _this._activePointerId) return;
+
+            const dxTotal = e.clientX - _this._dragStartX;
+            const dyTotal = e.clientY - _this._dragStartY;
+            _this._dragDist = Math.max(_this._dragDist, Math.hypot(dxTotal, dyTotal));
+
+            const stepX = e.clientX - _this._dragLastX;
+            _this._dragLastX = e.clientX;
+
+            if (_this._dragDist > 4) {
+                _this.targetCameraAngle -= stepX * 0.0075;
+            }
+        });
+
+        const endPointer = function (e, isCancel) {
+            if (!_this._isDragging) return;
+            if (_this._activePointerId !== null && e.pointerId !== _this._activePointerId) return;
+
+            const wasTap = !isCancel && _this._dragDist <= 8;
+            const tapX = e.clientX;
+            const tapY = e.clientY;
+
+            _this._isDragging = false;
+            _this._activePointerId = null;
+
+            if (wasTap) {
+                performTapAction(tapX, tapY);
+            }
+        };
+
+        window.addEventListener('pointerup', function (e) { endPointer(e, false); });
+        window.addEventListener('pointercancel', function (e) { endPointer(e, true); });
+    },
+
+    preloadIcons: function (callback) {
+        const iconScene = new THREE.Scene();
+        const iconCamera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
+        iconCamera.position.set(0, 0.65, 2.75);
+        iconCamera.lookAt(0, 0.22, 0);
+
+        // Studio lighting so glossy, metallic, crystal, and magma materials pop
+        const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.85);
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+        keyLight.position.set(4, 6, 5);
+        const warmAccent = new THREE.PointLight(0xffb86c, 1.45, 14);
+        warmAccent.position.set(-3, 2.6, 3.6);
+        const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.7);
+        rimLight.position.set(-4, 4, -4);
+        iconScene.add(hemi, keyLight, warmAccent, rimLight);
+
+        const keys = Object.keys(PIGEON_TYPES).filter(function (k) { return k !== 'base'; });
+        let index = 0;
+        const _this = this;
+
+        const origW = window.innerWidth || window.screen.width || 800;
+        const origH = window.innerHeight || window.screen.height || 600;
+        const origPixelRatio = _this.renderer.getPixelRatio();
+        _this.renderer.setPixelRatio(1);
+        _this.renderer.setSize(256, 256);
+
+        function processNext() {
+            if (index >= keys.length) {
+                _this.renderer.setPixelRatio(origPixelRatio);
+                _this.renderer.setSize(origW, origH);
+                callback();
+                return;
+            }
+
+            const key = keys[index];
+            try {
+                if (key === 'sunny') {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 256;
+                    canvas.height = 256;
+                    const ctx = canvas.getContext('2d');
+                    const grad = ctx.createRadialGradient(128, 128, 16, 128, 128, 128);
+                    grad.addColorStop(0, '#1e293b');
+                    grad.addColorStop(1, '#020617');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, 256, 256);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.shadowColor = '#38bdf8';
+                    ctx.shadowBlur = 18;
+                    ctx.font = 'bold 148px Arial, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('?', 128, 134);
+                    PIGEON_TYPES[key].iconUrl = canvas.toDataURL('image/png');
+                } else {
+                    const p = _this.createPigeon(key);
+
+                    // Reset camera to default framing before per-model overrides
+                    iconCamera.fov = 48;
+                    iconCamera.updateProjectionMatrix();
+
+                    if (key === 'ultimate_dragon') {
+                        iconCamera.position.set(1.8, 1.35, 3.6);
+                        iconCamera.lookAt(0, 0.55, 0);
+                        p.position.set(0, -0.05, 0);
+                        p.rotation.y = 0.2;
+                    } else if (key === 'worca') {
+                        iconCamera.position.set(1.9, 0.85, 2.6);
+                        iconCamera.lookAt(0, 0.4, 0);
+                        p.position.set(0, -0.05, 0);
+                        p.rotation.y = 0.05;
+                    } else if (key === 'dino') {
+                        iconCamera.position.set(0.55, 0.75, 2.9);
+                        iconCamera.lookAt(0, 0.22, 0);
+                        p.scale.set(0.65, 0.65, 0.65);
+                        p.position.set(0, -0.5, 0);
+                        p.rotation.y = 0.35;
+                    } else {
+                        iconCamera.position.set(0, 0.65, 2.75);
+                        iconCamera.lookAt(0, 0.22, 0);
+                        p.position.set(0, -0.28, 0);
+                        p.rotation.y = 0.35;
+                    }
+
+                    iconScene.add(p);
+                    _this.renderer.render(iconScene, iconCamera);
+                    PIGEON_TYPES[key].iconUrl = _this.renderer.domElement.toDataURL('image/png');
+
+                    iconScene.remove(p);
+                    _this.disposeHierarchy(p);
+                }
+            } catch (e) {
+                console.error('Failed to preload icon:', key, e);
+            } finally {
+                index++;
+                const bar = document.getElementById('loading-bar');
+                if (bar) bar.style.width = ((index / keys.length) * 100) + '%';
+                setTimeout(processNext, 4);
+            }
+        }
+        processNext();
+    },
+
+    setupLighting: function () {
+        this.ambientLight = new THREE.AmbientLight(0xffffff, 0.25);
+        this.scene.add(this.ambientLight);
+
+        this.hemiLight = new THREE.HemisphereLight(0xa5d8ff, 0x2d1c10, 0.78);
+        this.hemiLight.position.set(0, 20, 0);
+        this.scene.add(this.hemiLight);
+
+        this.dirLight = new THREE.DirectionalLight(0xfff4e0, 1.35);
+        this.dirLight.position.set(9, 16, 9);
+        this.dirLight.castShadow = true;
+        this.dirLight.shadow.mapSize.width = 2048;
+        this.dirLight.shadow.mapSize.height = 2048;
+        this.dirLight.shadow.camera.near = 1;
+        this.dirLight.shadow.camera.far = 48;
+        this.dirLight.shadow.camera.top = 16;
+        this.dirLight.shadow.camera.bottom = -16;
+        this.dirLight.shadow.camera.left = -16;
+        this.dirLight.shadow.camera.right = 16;
+        this.dirLight.shadow.bias = -0.0004;
+        if (this.dirLight.shadow.normalBias !== undefined) {
+            this.dirLight.shadow.normalBias = 0.02;
+        }
+        this.scene.add(this.dirLight);
+
+        this.backLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
+        this.backLight.position.set(-8, 10, -12);
+        this.scene.add(this.backLight);
+
+        this.crystalLight = new THREE.PointLight(0x38bdf8, 2.2, 16, 1.5);
+        this.crystalLight.position.set(0, 1.65, -2.5);
+        this.scene.add(this.crystalLight);
+    },
+
+    _getGroundTexture: function (baseColor, accentColor) {
+        let tex = null;
+        if (typeof texGen !== 'undefined' && texGen && typeof texGen.generateGround === 'function') {
+            tex = texGen.generateGround(baseColor, accentColor);
+        } else {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = baseColor || '#2d1c10';
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.fillStyle = accentColor || '#1a1008';
+            for (let i = 0; i < 600; i++) {
+                ctx.globalAlpha = Math.random() * 0.35;
+                ctx.fillRect(Math.random() * 256, Math.random() * 256, 4 + Math.random() * 8, 4 + Math.random() * 8);
+            }
+            tex = new THREE.CanvasTexture(canvas);
+        }
+        if (tex) {
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(10, 10);
+        }
+        return tex;
+    },
+
+    setupEnvironment: function () {
+        const defaultMine = MINES[0] || {
+            groundBase: '#2d1c10',
+            groundAccent: '#1a1008',
+            rockColor: 0x475569,
+            crystalColor: 0x38bdf8,
+            ambientParticle: 0x7dd3fc
+        };
+
+        // Sculpted circular mining arena ground
+        const groundGeo = new THREE.CircleGeometry(46, 48);
+        const groundTex = this._getGroundTexture(defaultMine.groundBase, defaultMine.groundAccent);
+        const groundMat = new THREE.MeshStandardMaterial({
+            map: groundTex,
+            roughness: 0.92,
+            metalness: 0.05
+        });
+        this.groundMesh = new THREE.Mesh(groundGeo, groundMat);
+        this.groundMesh.rotation.x = -Math.PI / 2;
+        this.groundMesh.receiveShadow = true;
+        this.scene.add(this.groundMesh);
+
+        // Subtle beveled stone dais under the mine block
+        const pedestalGeo = new THREE.CylinderGeometry(2.3, 2.85, 0.24, 8);
+        const pedestalMat = new THREE.MeshStandardMaterial({
+            color: defaultMine.rockColor,
+            roughness: 0.85,
+            metalness: 0.18,
+            flatShading: true
+        });
+        this.pedestalMesh = new THREE.Mesh(pedestalGeo, pedestalMat);
+        this.pedestalMesh.position.set(0, 0.1, -2.5);
+        this.pedestalMesh.receiveShadow = true;
+        this.pedestalMesh.castShadow = true;
+        this.scene.add(this.pedestalMesh);
+
+        // Perimeter ring of rocky outcrops & glowing background crystal spires
+        this.envGroup = new THREE.Group();
+        this.envRocks = [];
+        this.envCrystals = [];
+
+        const rockGeo = new THREE.DodecahedronGeometry(1.0, 0);
+        const rockMat = new THREE.MeshStandardMaterial({
+            color: defaultMine.rockColor,
+            roughness: 0.88,
+            metalness: 0.18,
+            flatShading: true
+        });
+
+        const rockCount = 22;
+        for (let i = 0; i < rockCount; i++) {
+            const angle = (i / rockCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
+            const radius = 11.5 + Math.random() * 7.5;
+            const rock = new THREE.Mesh(rockGeo, rockMat);
+            const sx = 0.7 + Math.random() * 1.4;
+            const sy = 0.55 + Math.random() * 1.5;
+            const sz = 0.7 + Math.random() * 1.3;
+            rock.scale.set(sx, sy, sz);
+            rock.position.set(
+                Math.cos(angle) * radius,
+                sy * 0.35,
+                Math.sin(angle) * radius - 1.5
+            );
+            rock.rotation.set(Math.random() * 0.5, Math.random() * Math.PI * 2, Math.random() * 0.5);
+            rock.castShadow = true;
+            rock.receiveShadow = true;
+            this.envGroup.add(rock);
+            this.envRocks.push(rock);
+        }
+
+        const spireGeo = new THREE.ConeGeometry(0.45, 2.4, 5);
+        const spireMat = new THREE.MeshStandardMaterial({
+            color: defaultMine.crystalColor,
+            emissive: defaultMine.crystalColor,
+            emissiveIntensity: 0.38,
+            roughness: 0.15,
+            metalness: 0.75,
+            flatShading: true
+        });
+
+        const spireCount = 12;
+        for (let i = 0; i < spireCount; i++) {
+            const angle = (i / spireCount) * Math.PI * 2 + 0.18;
+            const radius = 12.2 + Math.random() * 6.5;
+            const cluster = new THREE.Group();
+            cluster.position.set(
+                Math.cos(angle) * radius,
+                0,
+                Math.sin(angle) * radius - 1.5
+            );
+
+            const subCount = 2 + (i % 2);
+            for (let j = 0; j < subCount; j++) {
+                const spire = new THREE.Mesh(spireGeo, spireMat);
+                const s = (j === 0 ? 1.0 : 0.55 + Math.random() * 0.35) * (0.75 + Math.random() * 0.6);
+                spire.scale.set(s * 0.85, s, s * 0.85);
+                spire.position.set((Math.random() - 0.5) * 0.7, s * 0.9, (Math.random() - 0.5) * 0.7);
+                spire.rotation.set((Math.random() - 0.5) * 0.45, Math.random() * Math.PI, (Math.random() - 0.5) * 0.45);
+                spire.castShadow = true;
+                cluster.add(spire);
+                this.envCrystals.push(spire);
+            }
+            this.envGroup.add(cluster);
+        }
+
+        this.scene.add(this.envGroup);
+
+        // Ambient floating mine particles (52 glowing motes/embers/stars)
+        this._setupAmbientMotes(defaultMine.ambientParticle);
+    },
+
+    _setupAmbientMotes: function (colorHex) {
+        const count = 52;
+        const positions = new Float32Array(count * 3);
+        this.ambientMoteData = [];
+
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 2.0 + Math.random() * 14.0;
+            const y = 0.6 + Math.random() * 7.0;
+            positions[i * 3] = Math.cos(angle) * radius;
+            positions[i * 3 + 1] = y;
+            positions[i * 3 + 2] = Math.sin(angle) * radius - 1.5;
+
+            this.ambientMoteData.push({
+                angle: angle,
+                radius: radius,
+                baseY: y,
+                driftSpeed: 0.08 + Math.random() * 0.16,
+                riseSpeed: 0.25 + Math.random() * 0.45,
+                phase: Math.random() * Math.PI * 2
+            });
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+        let spriteTex = null;
+        if (typeof texGen !== 'undefined' && texGen && typeof texGen.generateGlowSprite === 'function') {
+            spriteTex = texGen.generateGlowSprite('#ffffff');
+        }
+
+        const mat = new THREE.PointsMaterial({
+            color: colorHex || 0x7dd3fc,
+            map: spriteTex,
+            size: 0.42,
+            transparent: true,
+            opacity: 0.85,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+        });
+
+        this.ambientMotes = new THREE.Points(geo, mat);
+        this.scene.add(this.ambientMotes);
+    },
+
+    buildMine: function (mineIndex) {
+        const idx = Math.max(0, Math.min((mineIndex || 0), MINES.length - 1));
+        const mineData = MINES[idx];
+
+        if (this.mineBlock) {
+            this.scene.remove(this.mineBlock);
+            this.disposeHierarchy(this.mineBlock);
+            this.mineBlock = null;
+        }
+        this.mineHalos = [];
+
+        // Update lighting & atmosphere colors
+        if (this.dirLight) this.dirLight.color.setHex(mineData.lightOffset || 0xffffff);
+        if (this.hemiLight) {
+            this.hemiLight.color.setHex(mineData.skyBottom || 0x60a5fa);
+            this.hemiLight.groundColor.set(mineData.groundBase || '#2d1c10');
+        }
+        if (this.backLight) this.backLight.color.setHex(mineData.crystalColor);
+        if (this.crystalLight) {
+            this.crystalLight.color.setHex(mineData.crystalColor);
+            this.crystalLight.intensity = 2.2;
+        }
+
+        // Update ground texture to match current mine
+        if (this.groundMesh && this.groundMesh.material) {
+            this.groundMesh.material.map = this._getGroundTexture(mineData.groundBase, mineData.groundAccent);
+            this.groundMesh.material.needsUpdate = true;
+        }
+
+        // Update pedestal, perimeter rocks, and background crystal spires
+        if (this.pedestalMesh && this.pedestalMesh.material) {
+            this.pedestalMesh.material.color.setHex(mineData.rockColor);
+        }
+        if (this.envRocks.length > 0 && this.envRocks[0].material) {
+            this.envRocks[0].material.color.setHex(mineData.rockColor);
+        }
+        if (this.envCrystals.length > 0 && this.envCrystals[0].material) {
+            this.envCrystals[0].material.color.setHex(mineData.crystalColor);
+            this.envCrystals[0].material.emissive.setHex(mineData.crystalColor);
+        }
+        if (this.ambientMotes && this.ambientMotes.material) {
+            this.ambientMotes.material.color.setHex(mineData.ambientParticle || mineData.crystalColor);
+        }
+
+        // Build upgraded multifaceted Mine Block
+        this.mineBlock = new THREE.Group();
+
+        const rockMat = new THREE.MeshStandardMaterial({
+            color: mineData.rockColor,
+            roughness: 0.72,
+            metalness: 0.28,
+            flatShading: true
+        });
+
+        const baseRock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.55, 1), rockMat);
+        baseRock.position.y = 1.15;
+        baseRock.castShadow = true;
+        baseRock.receiveShadow = true;
+        this.mineBlock.add(baseRock);
+
+        // Interlocking sculpted sub-boulders around the base
+        const subOffsets = [
+            { x: -1.15, y: 0.55, z: 0.65, s: 0.68 },
+            { x: 1.12, y: 0.52, z: 0.55, s: 0.62 },
+            { x: 0.15, y: 0.5, z: -1.15, s: 0.74 },
+            { x: -0.75, y: 0.48, z: -0.95, s: 0.56 }
+        ];
+        const subGeo = new THREE.DodecahedronGeometry(1.0, 0);
+        for (let i = 0; i < subOffsets.length; i++) {
+            const o = subOffsets[i];
+            const sub = new THREE.Mesh(subGeo, rockMat);
+            sub.position.set(o.x, o.y, o.z);
+            sub.scale.set(o.s, o.s * 0.85, o.s);
+            sub.rotation.set(i * 0.9, i * 1.4, i * 0.5);
+            sub.castShadow = true;
+            sub.receiveShadow = true;
+            this.mineBlock.add(sub);
+        }
+
+        // Glowing emissive crystal clusters protruding radially from the rock core
+        const crystalGeo = new THREE.ConeGeometry(0.36, 1.55, 5);
+        const crystalMat = new THREE.MeshStandardMaterial({
+            color: mineData.crystalColor,
+            emissive: mineData.crystalColor,
+            emissiveIntensity: 0.45,
+            roughness: 0.12,
+            metalness: 0.85,
+            transparent: true,
+            opacity: 0.92,
+            flatShading: true
+        });
+
+        const crystalCount = 11;
+        for (let i = 0; i < crystalCount; i++) {
+            const phi = 0.35 + (i / crystalCount) * 1.25;
+            const theta = i * 2.39996; // Golden angle distribution for natural look
+            const dir = new THREE.Vector3(
+                Math.sin(phi) * Math.cos(theta),
+                Math.cos(phi),
+                Math.sin(phi) * Math.sin(theta)
+            ).normalize();
+
+            const crystal = new THREE.Mesh(crystalGeo, crystalMat);
+            const scale = 0.65 + (i % 3) * 0.24;
+            crystal.scale.set(scale * 0.9, scale, scale * 0.9);
+            crystal.position.copy(dir).multiplyScalar(1.38);
+            crystal.position.y += 1.1;
+            crystal.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+            crystal.castShadow = true;
+            this.mineBlock.add(crystal);
+        }
+
+        // Floating energy ring / halo in higher mines
+        if (idx >= 2) {
+            const haloGeo = new THREE.TorusGeometry(2.15, 0.045, 10, 48);
+            const haloMat = new THREE.MeshBasicMaterial({
+                color: mineData.crystalColor,
+                transparent: true,
+                opacity: 0.55,
+                blending: THREE.AdditiveBlending
+            });
+            const halo = new THREE.Mesh(haloGeo, haloMat);
+            halo.position.y = 1.25;
+            halo.rotation.x = Math.PI / 2 + 0.22;
+            halo.userData.spinSpeed = 0.7;
+            this.mineBlock.add(halo);
+            this.mineHalos.push(halo);
+
+            if (idx >= 5) {
+                const innerHaloGeo = new THREE.TorusGeometry(1.75, 0.035, 8, 40);
+                const innerHaloMat = new THREE.MeshBasicMaterial({
+                    color: mineData.ambientParticle || 0xffffff,
+                    transparent: true,
+                    opacity: 0.45,
+                    blending: THREE.AdditiveBlending
+                });
+                const innerHalo = new THREE.Mesh(innerHaloGeo, innerHaloMat);
+                innerHalo.position.y = 1.35;
+                innerHalo.rotation.x = Math.PI / 2 - 0.35;
+                innerHalo.rotation.y = 0.5;
+                innerHalo.userData.spinSpeed = -1.15;
+                this.mineBlock.add(innerHalo);
+                this.mineHalos.push(innerHalo);
+            }
+        }
+
+        this.mineBlock.position.set(0, 0, -2.5);
+        this.mineScale = 1;
+        this.mineScaleVel = 0;
+        this.scene.add(this.mineBlock);
+    },
+
+    createPigeon: function (type) {
+        const pg = pigeonBuilder.createPigeon(type);
+        if (pg && pg.userData) {
+            pg.userData.type = type;
+        }
+        return pg;
+    },
+
+    disposeHierarchy: function (node) {
+        if (!node) return;
+
+        // Protect shared cached textures in texGen so we never corrupt live materials
+        const protectedTex = new Set();
+        if (typeof texGen !== 'undefined' && texGen) {
+            if (texGen.cache) {
+                const cacheKeys = Object.keys(texGen.cache);
+                for (let i = 0; i < cacheKeys.length; i++) {
+                    if (texGen.cache[cacheKeys[i]]) protectedTex.add(texGen.cache[cacheKeys[i]]);
+                }
+            }
+            if (texGen.fireTex) protectedTex.add(texGen.fireTex);
+            if (texGen._glitchTex) protectedTex.add(texGen._glitchTex);
+        }
+
+        const disposeMat = function (mat) {
+            if (!mat) return;
+            if (mat.map && !protectedTex.has(mat.map)) mat.map.dispose();
+            if (mat.emissiveMap && !protectedTex.has(mat.emissiveMap)) mat.emissiveMap.dispose();
+            if (mat.normalMap && !protectedTex.has(mat.normalMap)) mat.normalMap.dispose();
+            mat.dispose();
+        };
+
+        node.traverse(function (child) {
+            if (child.geometry) {
+                child.geometry.dispose();
+            }
+            if (child.material) {
+                if (Array.isArray(child.material)) {
+                    for (let i = 0; i < child.material.length; i++) {
+                        disposeMat(child.material[i]);
+                    }
+                } else {
+                    disposeMat(child.material);
+                }
+            }
+        });
+    },
+
+    loadSquad: function (typesArray) {
+        for (let i = 0; i < this.pigeonGroups.length; i++) {
+            this.scene.remove(this.pigeonGroups[i]);
+            this.disposeHierarchy(this.pigeonGroups[i]);
+        }
+        this.pigeonGroups = [];
+
+        if (!typesArray || typesArray.length === 0) return;
+
+        // Partition squad into semicircular rows: row 0 up to 7, row 1 up to 11, row 2 up to 15, etc.
+        const rows = [];
+        let cursor = 0;
+        let rowIndex = 0;
+        while (cursor < typesArray.length) {
+            const cap = 7 + rowIndex * 4;
+            const rowItems = [];
+            let usedUnits = 0;
+
+            while (cursor < typesArray.length) {
+                const t = typesArray[cursor];
+                const weight = (t === 'ultimate_dragon') ? 1.65 : 1.0;
+                if (rowItems.length > 0 && usedUnits + weight > cap) break;
+                rowItems.push({ type: t, weight: weight });
+                usedUnits += weight;
+                cursor++;
+            }
+            rows.push({ items: rowItems, totalWeight: usedUnits });
+            rowIndex++;
+        }
+
+        const mineCenterX = 0;
+        const mineCenterZ = -2.5;
+
+        for (let r = 0; r < rows.length; r++) {
+            const row = rows[r];
+            const items = row.items;
+            const radius = 3.85 + r * 1.55;
+
+            // Arc span scales gently with row occupancy so small squads stay cozy & large squads fan out
+            const unitAngle = 0.28 / (1 + r * 0.14);
+            const maxArc = Math.PI * 0.78;
+            const span = Math.min(maxArc, Math.max(0, (row.totalWeight - 1) * unitAngle));
+
+            let accWeight = 0;
+            for (let j = 0; j < items.length; j++) {
+                const item = items[j];
+                const pg = this.createPigeon(item.type);
+
+                const centerWeight = accWeight + item.weight * 0.5;
+                accWeight += item.weight;
+
+                let theta = 0;
+                if (items.length > 1) {
+                    const tNorm = (centerWeight / row.totalWeight) - 0.5;
+                    theta = tNorm * span;
+                }
+
+                const posX = mineCenterX + Math.sin(theta) * radius;
+                const posZ = mineCenterZ + Math.cos(theta) * radius;
+                const faceAngle = Math.atan2(mineCenterX - posX, mineCenterZ - posZ);
+
+                pg.position.set(posX, 0, posZ);
+                pg.rotation.y = faceAngle;
+
+                pg.userData.initialY = 0;
+                pg.userData.homeX = posX;
+                pg.userData.homeZ = posZ;
+                pg.userData.homeRotY = faceAngle;
+                pg.userData.jumpVelocity = 0;
+                pg.userData.rotationSpeed = 0;
+                pg.userData.phase = (r * 1.7 + j * 0.9);
+
+                if (item.type === 'ultimate_dragon') {
+                    pg.userData.fireBreathTimer = 2.0 + Math.random() * 3.5;
+                }
+
+                this.scene.add(pg);
+                this.pigeonGroups.push(pg);
+            }
+        }
+    },
+
+    spawnGoldenPigeon: function () {
+        if (this.goldenActive) return;
+        this.goldenActive = true;
+        this.goldenLife = 0;
+        this.goldenTrailTimer = 0;
+
+        if (!this.goldenPigeon) {
+            this.goldenPigeon = this.createPigeon('golden');
+            this.goldenPigeon.scale.setScalar(1.5);
+
+            const auraMat = new THREE.MeshBasicMaterial({
+                color: 0xffdd00,
+                transparent: true,
+                opacity: 0.42,
+                blending: THREE.AdditiveBlending
+            });
+            const aura = new THREE.Mesh(new THREE.SphereGeometry(1.05, 16, 16), auraMat);
+            this.goldenPigeon.add(aura);
+            this.goldenPigeon.userData.aura = aura;
+
+            this.scene.add(this.goldenPigeon);
+        }
+
+        this.goldenPigeon.visible = true;
+        this.goldenPigeon.position.set(-15, 5.5, -4.5);
+        this.goldenPigeon.rotation.y = Math.PI / 2;
+
+        const el = document.createElement('div');
+        el.className = 'floating-alert';
+        el.innerText = '✨ GOLDEN PIGEON APPEARED! ✨';
+        document.body.appendChild(el);
+        setTimeout(function () { el.remove(); }, 2500);
+    },
+
+    despawnGoldenPigeon: function () {
+        if (!this.goldenActive) return;
+        this.goldenActive = false;
+        if (this.goldenPigeon) this.goldenPigeon.visible = false;
+    },
+
+    spawnFireBreath: function (dragonGroup, playSound) {
+        if (!dragonGroup || !this.scene) return;
+
+        // Find mouth world position from mouthAnchor or fallback offset
+        dragonGroup.updateMatrixWorld(true);
+        const anchor = dragonGroup.userData && dragonGroup.userData.mouthAnchor;
+        if (anchor && typeof anchor.getWorldPosition === 'function') {
+            anchor.getWorldPosition(this._mouthWorldPos);
+        } else {
+            this._mouthWorldPos.set(0, 1.05, 0.95).applyMatrix4(dragonGroup.matrixWorld);
+        }
+
+        // Target center of mine block
+        if (this.mineBlock) {
+            this._mineTargetPos.set(
+                this.mineBlock.position.x,
+                this.mineBlock.position.y + 1.15,
+                this.mineBlock.position.z
+            );
+        } else {
+            this._mineTargetPos.set(0, 1.15, -2.5);
+        }
+
+        const dir = this._tmpVec.subVectors(this._mineTargetPos, this._mouthWorldPos);
+        const dist = Math.max(1.5, dir.length());
+        dir.normalize();
+
+        const count = 16;
+        for (let i = 0; i < count; i++) {
+            const isEmber = (i % 4 === 0);
+            const pMat = new THREE.MeshBasicMaterial({
+                color: isEmber ? 0xfff3a0 : 0xffae00,
+                transparent: true,
+                opacity: 0.95,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            const geo = isEmber ? this._sharedEmberGeo : this._sharedFlameGeo;
+            const p = new THREE.Mesh(geo, pMat);
+            p.position.copy(this._mouthWorldPos);
+            p.position.x += (Math.random() - 0.5) * 0.14;
+            p.position.y += (Math.random() - 0.5) * 0.14;
+            p.position.z += (Math.random() - 0.5) * 0.14;
+
+            const speed = (dist * 1.45) + Math.random() * 2.4;
+            const spread = isEmber ? 0.28 : 0.18;
+            const vel = new THREE.Vector3(
+                dir.x + (Math.random() - 0.5) * spread,
+                dir.y + (Math.random() - 0.5) * spread + 0.05,
+                dir.z + (Math.random() - 0.5) * spread
+            ).normalize().multiplyScalar(speed);
+
+            const maxLife = 0.42 + Math.random() * 0.32;
+            p.scale.setScalar(isEmber ? 0.7 : 0.65 + Math.random() * 0.35);
+            p.userData = {
+                velocity: vel,
+                life: maxLife,
+                maxLife: maxLife,
+                isFireBreath: true,
+                isEmber: isEmber,
+                sharedGeo: true
+            };
+
+            this.scene.add(p);
+            this.particles.push(p);
+        }
+
+        if (playSound && typeof sfx !== 'undefined' && sfx && typeof sfx.playFireBreath === 'function') {
+            const now = performance.now();
+            if (now - this._lastFireSfxTime > 900) {
+                this._lastFireSfxTime = now;
+                sfx.playFireBreath();
+            }
+        }
+    },
+
+    spawnCritShockwave: function () {
+        if (!this.scene || !this.mineBlock) return;
+        const mineData = MINES[GAME_STATE.currentMine || 0] || MINES[0];
+
+        const ringGeo = new THREE.RingGeometry(0.95, 1.35, 36);
+        const ringMat = new THREE.MeshBasicMaterial({
+            color: mineData.crystalColor,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.92,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(this.mineBlock.position.x, 0.35, this.mineBlock.position.z);
+        ring.userData = {
+            life: 0.55,
+            maxLife: 0.55,
+            expandSpeed: 9.5
+        };
+
+        this.scene.add(ring);
+        this.shockwaves.push(ring);
+    },
+
+    triggerMineAnimation: function (isCrit) {
+        if (!this.mineBlock) return;
+
+        this.isAnimatingMine = true;
+        this.mineAnimationProgress = 0;
+
+        const mineData = MINES[GAME_STATE.currentMine || 0] || MINES[0];
+        const shardCount = isCrit ? 16 : 9;
+
+        for (let i = 0; i < shardCount; i++) {
+            const pMat = new THREE.MeshStandardMaterial({
+                color: (isCrit && i % 3 === 0) ? 0xffd700 : mineData.crystalColor,
+                emissive: mineData.crystalColor,
+                emissiveIntensity: isCrit ? 0.7 : 0.35,
+                roughness: 0.12,
+                metalness: 0.85,
+                flatShading: true
+            });
+
+            const p = new THREE.Mesh(this._sharedShardGeo, pMat);
+            const size = (Math.random() * 0.9 + 0.45) * (isCrit ? 1.25 : 1.0);
+            p.scale.setScalar(size);
+            p.position.set(
+                this.mineBlock.position.x + (Math.random() - 0.5) * 0.8,
+                this.mineBlock.position.y + 1.15 + Math.random() * 0.5,
+                this.mineBlock.position.z + (Math.random() - 0.5) * 0.8
+            );
+
+            p.userData = {
+                velocity: new THREE.Vector3(
+                    (Math.random() - 0.5) * (isCrit ? 11 : 8),
+                    Math.random() * (isCrit ? 7.5 : 5.5) + 3.5,
+                    (Math.random() - 0.5) * (isCrit ? 11 : 8)
+                ),
+                rotSpeed: new THREE.Vector3(
+                    Math.random() * 10,
+                    Math.random() * 10,
+                    Math.random() * 10
+                ),
+                life: 1.35,
+                maxLife: 1.35,
+                baseScale: size,
+                sharedGeo: true
+            };
+
+            this.scene.add(p);
+            this.particles.push(p);
+        }
+
+        // Smooth squash-and-bounce impulse on the mine block
+        this.mineScale = isCrit ? 0.76 : 0.84;
+        this.mineScaleVel = isCrit ? 2.6 : 1.7;
+        this.crystalPulseBoost = isCrit ? 2.4 : 1.0;
+
+        if (isCrit) {
+            this.spawnCritShockwave();
+        }
+
+        // Ultimate Dragons breathe fire at the mine on every strike!
+        for (let i = 0; i < this.pigeonGroups.length; i++) {
+            const pg = this.pigeonGroups[i];
+            if (pg.userData && pg.userData.type === 'ultimate_dragon') {
+                this.spawnFireBreath(pg, !!isCrit);
+            }
+        }
+    },
+
+    update: function () {
+        const rawDelta = this.clock.getDelta();
+        const delta = Math.min(rawDelta, 0.1);
+        const time = this.clock.getElapsedTime();
+
+        // Refresh dynamic glitch texture once per frame if active
+        if (typeof texGen !== 'undefined' && texGen && texGen._glitchTex && typeof texGen.refreshGlitch === 'function') {
+            texGen.refreshGlitch();
+        }
+
+        // Smooth camera orbit + gentle idle sway + shake decay
+        this.cameraAngle += (this.targetCameraAngle - this.cameraAngle) * Math.min(1, delta * 10);
+        const idleSway = Math.sin(time * 0.35) * 0.16;
+        const angle = this.cameraAngle + idleSway;
+
+        let camX = Math.sin(angle) * this.cameraRadius;
+        let camY = this.cameraHeight + Math.sin(time * 0.5) * 0.12;
+        let camZ = Math.cos(angle) * this.cameraRadius;
+
+        if (this.shakeIntensity > 0) {
+            camX += (Math.random() - 0.5) * this.shakeIntensity;
+            camY += (Math.random() - 0.5) * this.shakeIntensity;
+            camZ += (Math.random() - 0.5) * this.shakeIntensity;
+            this.shakeIntensity *= Math.pow(0.02, delta);
+            if (this.shakeIntensity < 0.008) this.shakeIntensity = 0;
+        }
+
+        if (this.camera) {
+            this.camera.position.set(camX, camY, camZ);
+            this.camera.lookAt(0, 1.0, -0.8);
+        }
+
+        // Mine block hover, spring squash-bounce, energy halos, and pulsing crystal light
+        if (this.mineBlock) {
+            // Spring physics toward scale 1.0
+            const springForce = (1.0 - this.mineScale) * 140;
+            this.mineScaleVel += springForce * delta;
+            this.mineScaleVel *= Math.pow(0.002, delta);
+            this.mineScale += this.mineScaleVel * delta;
+            const clampedScale = Math.max(0.65, Math.min(1.25, this.mineScale));
+            const stretchY = 1.0 + (1.0 - clampedScale) * 0.45;
+            this.mineBlock.scale.set(clampedScale, clampedScale * stretchY, clampedScale);
+            this.mineBlock.position.y = Math.sin(time * 1.6) * 0.08;
+
+            for (let i = 0; i < this.mineHalos.length; i++) {
+                const halo = this.mineHalos[i];
+                halo.rotation.z += delta * (halo.userData.spinSpeed || 0.7);
+            }
+        }
+
+        if (this.crystalLight) {
+            this.crystalPulseBoost *= Math.pow(0.05, delta);
+            this.crystalLight.intensity = 2.0 + Math.sin(time * 2.8) * 0.45 + this.crystalPulseBoost;
+        }
+
+        // Ambient floating mine motes
+        if (this.ambientMotes && this.ambientMoteData.length > 0) {
+            const posAttr = this.ambientMotes.geometry.attributes.position;
+            const arr = posAttr.array;
+            for (let i = 0; i < this.ambientMoteData.length; i++) {
+                const d = this.ambientMoteData[i];
+                d.angle += d.driftSpeed * delta;
+                let y = arr[i * 3 + 1] + d.riseSpeed * delta;
+                if (y > 8.2) y = 0.5;
+                arr[i * 3] = Math.cos(d.angle) * d.radius + Math.sin(time + d.phase) * 0.25;
+                arr[i * 3 + 1] = y;
+                arr[i * 3 + 2] = Math.sin(d.angle) * d.radius - 1.5;
+            }
+            posAttr.needsUpdate = true;
+        }
+
+        // Update Golden Pigeon + gold trail sparkles
+        if (this.goldenActive && this.goldenPigeon) {
+            this.goldenLife += delta;
+            this.goldenPigeon.position.x += delta * 5.8;
+            this.goldenPigeon.position.y = 5.2 + Math.sin(time * 4.5) * 0.55;
+
+            if (this.goldenPigeon.userData.aura) {
+                this.goldenPigeon.userData.aura.rotation.y += delta * 1.4;
+                this.goldenPigeon.userData.aura.rotation.x += delta * 0.7;
+            }
+            if (this.goldenPigeon.userData.wingL && this.goldenPigeon.userData.wingR) {
+                const gFlap = Math.sin(time * 16) * 0.45;
+                this.goldenPigeon.userData.wingL.rotation.z = gFlap;
+                this.goldenPigeon.userData.wingR.rotation.z = -gFlap;
+            }
+
+            this.goldenTrailTimer += delta;
+            if (this.goldenTrailTimer >= 0.05) {
+                this.goldenTrailTimer = 0;
+                const sMat = new THREE.MeshBasicMaterial({
+                    color: Math.random() > 0.35 ? 0xffd700 : 0xfff8b0,
+                    transparent: true,
+                    opacity: 0.95,
+                    blending: THREE.AdditiveBlending
+                });
+                const spark = new THREE.Mesh(this._sharedSparkGeo, sMat);
+                spark.position.copy(this.goldenPigeon.position);
+                spark.position.x -= 0.4;
+                spark.position.y += (Math.random() - 0.5) * 0.6;
+                spark.position.z += (Math.random() - 0.5) * 0.6;
+                spark.userData = {
+                    velocity: new THREE.Vector3(-1.2 + (Math.random() - 0.5), (Math.random() - 0.5) * 1.2, (Math.random() - 0.5)),
+                    life: 0.7,
+                    maxLife: 0.7,
+                    isGoldSpark: true,
+                    sharedGeo: true
+                };
+                this.scene.add(spark);
+                this.particles.push(spark);
+            }
+
+            if (this.goldenPigeon.position.x > 16) {
+                this.despawnGoldenPigeon();
+            }
+        }
+
+        // Update squad pigeons
+        let fireTexUpdated = false;
+        for (let i = 0; i < this.pigeonGroups.length; i++) {
+            const pg = this.pigeonGroups[i];
+            const ud = pg.userData || {};
+            const phase = ud.phase || pg.position.x;
+            const isUltimate = (ud.type === 'ultimate_dragon' || ud.isUltimate);
+            const isWorca = (ud.type === 'worca' || ud.isOrcaTail);
+
+            // Fire / Godly / Ultimate Dragon ember & flame aura
+            if (ud.isFire || isUltimate) {
+                if (!fireTexUpdated && typeof texGen !== 'undefined' && texGen && typeof texGen.updateFireTexture === 'function') {
+                    texGen.updateFireTexture();
+                    fireTexUpdated = true;
+                }
+                const loops = isUltimate ? 2 : (ud.isGodly ? 3 : 1);
+                const spread = isUltimate ? 1.5 : (ud.isGodly ? 1.4 : 0.8);
+                for (let l = 0; l < loops; l++) {
+                    if (Math.random() < (isUltimate ? 0.35 : 0.28)) {
+                        const colors = [0xff2200, 0xff8800, 0xffee33];
+                        const pMat = new THREE.MeshBasicMaterial({
+                            color: colors[Math.floor(Math.random() * colors.length)],
+                            transparent: true,
+                            opacity: 0.85,
+                            blending: THREE.AdditiveBlending
+                        });
+                        const p = new THREE.Mesh(this._sharedEmberGeo, pMat);
+                        p.position.set(
+                            pg.position.x + (Math.random() - 0.5) * spread,
+                            pg.position.y + 0.3 + Math.random() * (isUltimate ? 1.4 : 0.9),
+                            pg.position.z + (Math.random() - 0.5) * spread
+                        );
+                        p.userData = {
+                            velocity: new THREE.Vector3((Math.random() - 0.5) * 0.9, Math.random() * 2.2 + 1.0, (Math.random() - 0.5) * 0.9),
+                            life: 0.65,
+                            maxLife: 0.65,
+                            isFireP: true,
+                            sharedGeo: true
+                        };
+                        this.scene.add(p);
+                        this.particles.push(p);
+                    }
+                }
+            }
+
+            // Periodic roaring fire breath for Ultimate Dragon (~4-6 seconds)
+            if (isUltimate) {
+                ud.fireBreathTimer = (ud.fireBreathTimer !== undefined ? ud.fireBreathTimer : 4.5) - delta;
+                if (ud.fireBreathTimer <= 0) {
+                    ud.fireBreathTimer = 4.0 + Math.random() * 2.2;
+                    this.spawnFireBreath(pg, true);
+                }
+            }
+
+            // Jump & flip interaction physics
+            const baseY = ud.initialY || 0;
+            const isJumping = (ud.jumpVelocity > 0 || pg.position.y > baseY + 0.005);
+            if (isJumping) {
+                pg.position.y += ud.jumpVelocity * delta;
+                ud.jumpVelocity -= 15 * delta;
+                if (pg.position.y <= baseY) {
+                    pg.position.y = baseY;
+                    ud.jumpVelocity = 0;
+                    ud.rotationSpeed = 0;
+                    pg.rotation.z = 0;
+                } else if (ud.rotationSpeed > 0) {
+                    pg.rotation.z += ud.rotationSpeed * delta;
+                }
+            } else if (!this.isAnimatingMine) {
+                // Idle bobbing / breathing
+                if (isUltimate) {
+                    pg.position.y = baseY + Math.sin(time * 2.2 + phase) * 0.045;
+                } else if (isWorca) {
+                    pg.position.y = baseY + Math.sin(time * 2.8 + phase) * 0.08;
+                    pg.rotation.x = Math.sin(time * 2.8 + phase - 0.5) * 0.06;
+                } else {
+                    pg.position.y = baseY + Math.sin(time * 2.4 + phase) * 0.05;
+                }
+            }
+
+            // Tail animations
+            if (ud.tail) {
+                const tailUd = ud.tail.userData || {};
+                if (ud.isDragonTail || tailUd.isDragonTail || isUltimate) {
+                    // Sinuous side-to-side dragon tail sway
+                    ud.tail.rotation.y = Math.sin(time * 3.4 + phase) * 0.28;
+                    ud.tail.rotation.x = Math.sin(time * 1.7 + phase) * 0.06;
+                } else if (ud.isOrcaTail || tailUd.isOrcaTail || isWorca) {
+                    // Realistic smooth vertical swimming undulation of horizontal orca flukes
+                    ud.tail.rotation.x = Math.sin(time * 4.2 + phase) * 0.26;
+                } else if (!this.isAnimatingMine) {
+                    ud.tail.rotation.z = Math.sin(time * 10 + phase) * 0.22;
+                }
+            }
+
+            // Cape flutter
+            if (ud.cape) {
+                ud.cape.rotation.x = (Math.PI / 6) + Math.sin(time * 3.5 + phase) * 0.1;
+            }
+
+            // Wing animations (Ultimate Dragon, Dragon, Angel, Normal)
+            if (ud.wingL && ud.wingR) {
+                const wLUd = ud.wingL.userData || {};
+                const flapBoost = isJumping ? 2.4 : 1.0;
+
+                if (ud.isUltimateWing || wLUd.isUltimateWing || isUltimate) {
+                    // Powerful sweeping dragon wing flaps
+                    const sweep = Math.sin(time * 4.4 * flapBoost + phase);
+                    ud.wingL.rotation.z = 0.22 + sweep * 0.36;
+                    ud.wingR.rotation.z = -0.22 - sweep * 0.36;
+                    ud.wingL.rotation.y = -0.18 + Math.cos(time * 4.4 * flapBoost + phase) * 0.14;
+                    ud.wingR.rotation.y = 0.18 - Math.cos(time * 4.4 * flapBoost + phase) * 0.14;
+                } else if (ud.isDragonWing || wLUd.isDragonWing) {
+                    const flap = Math.sin(time * 7.5 * flapBoost + phase) * 0.22;
+                    ud.wingL.rotation.y = -Math.PI / 6 + flap;
+                    ud.wingR.rotation.y = Math.PI / 6 - flap;
+                } else if (ud.isAngelWing || wLUd.isAngelWing) {
+                    const flap = Math.sin(time * 5.2 * flapBoost + phase) * 0.24;
+                    ud.wingL.rotation.z = 0.12 + flap;
+                    ud.wingR.rotation.z = -0.12 - flap;
+                } else if (!this.isAnimatingMine || isJumping) {
+                    const flap = Math.sin(time * 9.5 * flapBoost + phase) * 0.16 * flapBoost;
+                    ud.wingL.rotation.z = flap;
+                    ud.wingR.rotation.z = -flap;
+                }
+            }
+
+            // Mining strike lunge along each pigeon's facing vector toward the mine
+            const homeX = ud.homeX !== undefined ? ud.homeX : pg.position.x;
+            const homeZ = ud.homeZ !== undefined ? ud.homeZ : pg.position.z;
+            const homeRotY = ud.homeRotY !== undefined ? ud.homeRotY : pg.rotation.y;
+
+            if (this.isAnimatingMine) {
+                if (this.mineAnimationProgress < Math.PI) {
+                    const lunge = Math.sin(this.mineAnimationProgress);
+                    const lungeDist = isUltimate ? 0.32 : 0.48;
+                    pg.rotation.x = lunge * (isUltimate ? 0.22 : Math.PI / 6);
+                    pg.position.x = homeX + Math.sin(homeRotY) * lunge * lungeDist;
+                    pg.position.z = homeZ + Math.cos(homeRotY) * lunge * lungeDist;
+                } else {
+                    pg.rotation.x = 0;
+                    pg.position.x = homeX;
+                    pg.position.z = homeZ;
+                }
+            } else {
+                if (!isWorca) pg.rotation.x += (0 - pg.rotation.x) * Math.min(1, delta * 12);
+                pg.position.x += (homeX - pg.position.x) * Math.min(1, delta * 10);
+                pg.position.z += (homeZ - pg.position.z) * Math.min(1, delta * 10);
+            }
+        }
+
+        if (this.isAnimatingMine) {
+            this.mineAnimationProgress += delta * 15;
+            if (this.mineAnimationProgress >= Math.PI) {
+                this.isAnimatingMine = false;
+            }
+        }
+
+        // Combo timeout reset
+        const now = Date.now();
+        if (GAME_STATE.combo > 0 && now - GAME_STATE.lastClickTime > 1500) {
+            GAME_STATE.combo = 0;
+            const cd = document.getElementById('combo-display');
+            if (cd) {
+                cd.style.opacity = 0;
+                cd.className = '';
+            }
+        }
+
+        // Auto-miner & Bread Factory tick
+        if (!(typeof isSpinning !== 'undefined' && isSpinning) && (GAME_STATE.autoSpeed > 0 || GAME_STATE.factoryLevel > 0)) {
+            this.autoTimer += delta;
+            if (this.autoTimer >= 1.0) {
+                this.autoTimer = 0;
+                if (GAME_STATE.autoSpeed > 0) {
+                    const mult = (typeof game !== 'undefined' && game.getPigeonMultiplier) ? game.getPigeonMultiplier() : 1;
+                    const amt = GAME_STATE.autoSpeed * MINES[GAME_STATE.currentMine || 0].multiplier * mult;
+                    GAME_STATE.diamonds += amt;
+                    this.triggerMineAnimation(false);
+                    const hint = document.getElementById('mine-hint');
+                    if (hint && hint.style.display === 'none' && typeof ui !== 'undefined' && ui.showFloatingText) {
+                        ui.showFloatingText(window.innerWidth / 2, window.innerHeight / 2 + 50, '+' + ui.formatNumber(amt) + ' 💎');
+                    }
+                }
+                if (GAME_STATE.factoryLevel > 0) {
+                    const breadGen = GAME_STATE.factoryLevel * 15;
+                    GAME_STATE.bread += breadGen;
+                    if (typeof ui !== 'undefined' && ui.showFloatingText) {
+                        ui.showFloatingText(window.innerWidth / 2 - 100, 100, '+' + ui.formatNumber(breadGen) + ' 🍞', false, true);
+                    }
+                }
+                if (typeof ui !== 'undefined' && ui.updateStats) ui.updateStats();
+                if (typeof game !== 'undefined' && game.checkGoldenSpawn) game.checkGoldenSpawn();
+            }
+        }
+
+        // Dynamic sky & fog color blending
+        if (this.scene && this.scene.background) {
+            const targetMine = MINES[GAME_STATE.currentMine || 0] || MINES[0];
+            const cycle = (Math.sin(time * 0.06) + 1) * 0.5;
+            this._tmpColorA.setHex(targetMine.skyTop);
+            this._tmpColorB.setHex(targetMine.skyBottom);
+            this.scene.background.lerpColors(this._tmpColorA, this._tmpColorB, cycle);
+            if (this.scene.fog) {
+                this.scene.fog.color.copy(this.scene.background);
+            }
+        }
+
+        // Update crit shockwave rings
+        for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+            const sw = this.shockwaves[i];
+            sw.userData.life -= delta;
+            const progress = 1 - Math.max(0, sw.userData.life / sw.userData.maxLife);
+            const s = 1 + progress * sw.userData.expandSpeed;
+            sw.scale.set(s, s, 1);
+            sw.material.opacity = (1 - progress) * 0.9;
+
+            if (sw.userData.life <= 0) {
+                if (sw.geometry) sw.geometry.dispose();
+                if (sw.material) sw.material.dispose();
+                this.scene.remove(sw);
+                this.shockwaves.splice(i, 1);
+            }
+        }
+
+        // Update particles
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const p = this.particles[i];
+            const pud = p.userData;
+            p.position.addScaledVector(pud.velocity, delta);
+            pud.life -= delta;
+
+            const ratio = Math.max(0, pud.life / (pud.maxLife || 1));
+
+            if (pud.isFireBreath) {
+                // Expanding fiery yellow -> orange -> red -> dark smoke transition
+                const progress = 1 - ratio;
+                if (progress < 0.3) {
+                    p.material.color.lerpColors(this._fireColorYellow, this._fireColorOrange, progress / 0.3);
+                } else if (progress < 0.7) {
+                    p.material.color.lerpColors(this._fireColorOrange, this._fireColorRed, (progress - 0.3) / 0.4);
+                } else {
+                    p.material.color.lerpColors(this._fireColorRed, this._fireColorSmoke, (progress - 0.7) / 0.3);
+                }
+                const growth = pud.isEmber ? (0.7 * ratio) : (0.65 + progress * 1.45);
+                p.scale.setScalar(Math.max(0.05, growth));
+                p.material.opacity = ratio * 0.92;
+                pud.velocity.y += 1.2 * delta; // Slight thermal rise
+            } else if (pud.isFireP || pud.isGoldSpark) {
+                p.scale.multiplyScalar(Math.pow(0.18, delta));
+                p.material.opacity = ratio * 0.9;
+                p.rotation.y += delta * 6;
+            } else {
+                // Bouncing crystal shard physics
+                pud.velocity.y -= 15.5 * delta;
+                if (p.position.y <= 0.08 && pud.velocity.y < 0) {
+                    p.position.y = 0.08;
+                    pud.velocity.y *= -0.48;
+                    pud.velocity.x *= 0.78;
+                    pud.velocity.z *= 0.78;
+                }
+                p.rotation.x += pud.rotSpeed.x * delta;
+                p.rotation.y += pud.rotSpeed.y * delta;
+                p.rotation.z += pud.rotSpeed.z * delta;
+                const sc = (pud.baseScale || 1) * ratio;
+                p.scale.setScalar(Math.max(0.01, sc));
+            }
+
+            if (pud.life <= 0 || ((pud.isFireP || pud.isFireBreath) && p.position.y < -1)) {
+                if (p.material) p.material.dispose();
+                if (p.geometry && !pud.sharedGeo) p.geometry.dispose();
+                this.scene.remove(p);
+                this.particles.splice(i, 1);
+            }
+        }
+
+        if (this.renderer && this.scene && this.camera) {
+            try {
+                if (isNaN(this.camera.aspect)) this.onWindowResize();
+                this.renderer.render(this.scene, this.camera);
+            } catch (e) {
+                // Ignore transient render errors
+            }
+        }
+    },
+
+    resetCamera: function () {
+        this._cameraMode = ((this._cameraMode || 0) + 1) % 3;
+        this.targetCameraAngle = 0;
+        if (this._cameraMode === 0) {
+            this.cameraRadius = 8.6;
+            this.cameraHeight = 4.3;
+            return 'Arena View';
+        } else if (this._cameraMode === 1) {
+            this.cameraRadius = 6.2;
+            this.cameraHeight = 2.6;
+            return 'Squad Close-Up';
+        } else {
+            this.cameraRadius = 11.2;
+            this.cameraHeight = 6.2;
+            return 'Wide Arena';
+        }
+    },
+
+    onWindowResize: function () {
+        if (!this.camera || !this.renderer) return;
+        const w = window.innerWidth || window.screen.width || 800;
+        const h = window.innerHeight || window.screen.height || 600;
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(w, h);
+    }
+};
