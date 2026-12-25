@@ -1580,5 +1580,386 @@ const sfx = {
             volume: 0.06,
             attack: 0.006
         });
+    },
+
+    playDragonWarning() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Heavy chest thump impact
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.30,
+            type: 'sine',
+            freq: 118,
+            freqEnd: 28,
+            volume: 0.44,
+            attack: 0.004
+        });
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.16,
+            filterType: 'lowpass',
+            filterFreq: 380,
+            filterFreqEnd: 95,
+            filterQ: 1.8,
+            volume: 0.24,
+            attack: 0.003
+        });
+
+        // Deep ominous dragon growl (~0.65s)
+        this._tone(ctx, {
+            startTime: now + 0.03,
+            duration: 0.62,
+            type: 'sawtooth',
+            freq: 74,
+            freqEnd: 46,
+            filterType: 'lowpass',
+            filterFreq: 360,
+            filterFreqEnd: 120,
+            filterQ: 3.2,
+            volume: 0.24,
+            attack: 0.04
+        });
+        this._tone(ctx, {
+            startTime: now + 0.03,
+            duration: 0.62,
+            type: 'sawtooth',
+            freq: 77.5,
+            freqEnd: 48.5,
+            detune: -14,
+            filterType: 'lowpass',
+            filterFreq: 320,
+            filterFreqEnd: 110,
+            filterQ: 2.8,
+            volume: 0.20,
+            attack: 0.05
+        });
+        this._noise(ctx, {
+            startTime: now + 0.05,
+            duration: 0.58,
+            filterType: 'bandpass',
+            filterFreq: 260,
+            filterFreqEnd: 115,
+            filterQ: 2.6,
+            volume: 0.22,
+            attack: 0.06
+        });
+    },
+
+    playColossalDragonRoar() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const dur = 1.4;
+
+        // Dynamics compressor to keep massive roar thunderous without harsh clipping
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.setValueAtTime(-10, now);
+        limiter.knee.setValueAtTime(8, now);
+        limiter.ratio.setValueAtTime(14, now);
+        limiter.attack.setValueAtTime(0.003, now);
+        limiter.release.setValueAtTime(0.18, now);
+
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.0001, now);
+        master.gain.linearRampToValueAtTime(0.75, now + 0.05);
+        master.gain.setValueAtTime(0.68, now + 0.85);
+        master.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        limiter.connect(master);
+        master.connect(ctx.destination);
+
+        // Distortion waveshaper for beastly roar grit
+        const shaper = ctx.createWaveShaper();
+        const curve = new Float32Array(256);
+        for (let i = 0; i < 256; i++) {
+            const x = (i * 2) / 256 - 1;
+            curve[i] = Math.tanh(x * 4.5);
+        }
+        shaper.curve = curve;
+        shaper.oversample = '2x';
+        shaper.connect(limiter);
+
+        // 1. Massive thunderous sub-bass roar
+        const sub = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(98, now);
+        sub.frequency.exponentialRampToValueAtTime(24, now + 1.32);
+        subGain.gain.setValueAtTime(0.0001, now);
+        subGain.gain.linearRampToValueAtTime(0.85, now + 0.04);
+        subGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.36);
+        sub.connect(subGain);
+        subGain.connect(limiter);
+        sub.start(now);
+        sub.stop(now + dur + 0.02);
+
+        // 2. Multi-layered roaring dragon vocal cords
+        const roarLayers = [
+            [86, 42, 'sawtooth', 0.26, -12],
+            [128, 62, 'sawtooth', 0.22, 16],
+            [172, 84, 'triangle', 0.16, -22]
+        ];
+        const roarFilter = ctx.createBiquadFilter();
+        roarFilter.type = 'lowpass';
+        roarFilter.frequency.setValueAtTime(760, now);
+        roarFilter.frequency.exponentialRampToValueAtTime(190, now + 1.3);
+        roarFilter.Q.setValueAtTime(2.8, now);
+        roarFilter.connect(shaper);
+
+        for (let i = 0; i < roarLayers.length; i++) {
+            const layer = roarLayers[i];
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = layer[2];
+            osc.frequency.setValueAtTime(layer[0], now);
+            osc.frequency.exponentialRampToValueAtTime(layer[1], now + 1.32);
+            osc.detune.setValueAtTime(layer[4], now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(layer[3], now + 0.06);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 1.36);
+            osc.connect(g);
+            g.connect(roarFilter);
+            osc.start(now);
+            osc.stop(now + dur + 0.02);
+        }
+
+        // 3. Roar breath turbulence noise
+        const breathSrc = ctx.createBufferSource();
+        breathSrc.buffer = this._getNoiseBuffer(ctx);
+        const breathFilter = ctx.createBiquadFilter();
+        breathFilter.type = 'bandpass';
+        breathFilter.frequency.setValueAtTime(920, now);
+        breathFilter.frequency.exponentialRampToValueAtTime(210, now + 1.3);
+        breathFilter.Q.setValueAtTime(1.6, now);
+        const breathGain = ctx.createGain();
+        breathGain.gain.setValueAtTime(0.0001, now);
+        breathGain.gain.linearRampToValueAtTime(0.45, now + 0.08);
+        breathGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+        breathSrc.connect(breathFilter);
+        breathFilter.connect(breathGain);
+        breathGain.connect(shaper);
+        breathSrc.start(now, Math.random() * 0.3);
+        breathSrc.stop(now + dur + 0.02);
+
+        // 4. Deep leathery wingbeat whooshes (two heavy beats)
+        const beats = [
+            { t: now + 0.02, fStart: 620, fEnd: 110, d: 0.48, vol: 0.34 },
+            { t: now + 0.52, fStart: 540, fEnd: 92, d: 0.62, vol: 0.30 }
+        ];
+        for (let i = 0; i < beats.length; i++) {
+            const b = beats[i];
+            this._noise(ctx, {
+                startTime: b.t,
+                duration: b.d,
+                filterType: 'bandpass',
+                filterFreq: b.fStart,
+                filterFreqEnd: b.fEnd,
+                filterQ: 1.4,
+                volume: b.vol,
+                attack: 0.07
+            });
+            this._tone(ctx, {
+                startTime: b.t + 0.04,
+                duration: b.d * 0.7,
+                type: 'sine',
+                freq: 78,
+                freqEnd: 32,
+                volume: 0.24,
+                attack: 0.04
+            });
+        }
+    },
+
+    playDragonSnatch() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Sharp metallic talon snap
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.065,
+            filterType: 'bandpass',
+            filterFreq: 3600,
+            filterFreqEnd: 1100,
+            filterQ: 2.6,
+            volume: 0.36,
+            attack: 0.001
+        });
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.09,
+            type: 'triangle',
+            freq: 2150,
+            freqEnd: 780,
+            volume: 0.22,
+            attack: 0.001
+        });
+        this._tone(ctx, {
+            startTime: now + 0.006,
+            duration: 0.085,
+            type: 'sawtooth',
+            freq: 2840,
+            freqEnd: 1220,
+            filterFreq: 4200,
+            volume: 0.14,
+            attack: 0.001
+        });
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.11,
+            type: 'sine',
+            freq: 190,
+            freqEnd: 48,
+            volume: 0.30,
+            attack: 0.002
+        });
+
+        // Startled high pigeon squeak (~0.05s to ~0.45s)
+        const sqOsc = ctx.createOscillator();
+        const sqHarm = ctx.createOscillator();
+        const sqFilter = ctx.createBiquadFilter();
+        const sqGain = ctx.createGain();
+
+        sqOsc.type = 'sine';
+        sqHarm.type = 'triangle';
+
+        sqOsc.frequency.setValueAtTime(1120, now + 0.05);
+        sqOsc.frequency.exponentialRampToValueAtTime(2180, now + 0.14);
+        sqOsc.frequency.exponentialRampToValueAtTime(1420, now + 0.24);
+        sqOsc.frequency.exponentialRampToValueAtTime(2350, now + 0.33);
+        sqOsc.frequency.exponentialRampToValueAtTime(890, now + 0.44);
+
+        sqHarm.frequency.setValueAtTime(2240, now + 0.05);
+        sqHarm.frequency.exponentialRampToValueAtTime(4360, now + 0.14);
+        sqHarm.frequency.exponentialRampToValueAtTime(2840, now + 0.24);
+        sqHarm.frequency.exponentialRampToValueAtTime(4700, now + 0.33);
+        sqHarm.frequency.exponentialRampToValueAtTime(1780, now + 0.44);
+
+        sqFilter.type = 'bandpass';
+        sqFilter.frequency.setValueAtTime(1950, now + 0.05);
+        sqFilter.Q.setValueAtTime(2.5, now + 0.05);
+
+        sqGain.gain.setValueAtTime(0.0001, now + 0.05);
+        sqGain.gain.linearRampToValueAtTime(0.28, now + 0.075);
+        sqGain.gain.setValueAtTime(0.22, now + 0.34);
+        sqGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+
+        sqOsc.connect(sqFilter);
+        sqHarm.connect(sqFilter);
+        sqFilter.connect(sqGain);
+        sqGain.connect(ctx.destination);
+
+        sqOsc.start(now + 0.05);
+        sqHarm.start(now + 0.05);
+        sqOsc.stop(now + 0.46);
+        sqHarm.stop(now + 0.46);
+    },
+
+    playGlitchWhisper() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const dur = 2.0;
+
+        // Analog-horror VHS static bed
+        const vhsSrc = ctx.createBufferSource();
+        vhsSrc.buffer = this._getNoiseBuffer(ctx);
+        vhsSrc.loop = true;
+
+        const vhsFilter = ctx.createBiquadFilter();
+        vhsFilter.type = 'bandpass';
+        vhsFilter.frequency.setValueAtTime(2800, now);
+        vhsFilter.frequency.linearRampToValueAtTime(1650, now + 1.0);
+        vhsFilter.frequency.linearRampToValueAtTime(3400, now + dur);
+        vhsFilter.Q.setValueAtTime(1.8, now);
+
+        const vhsGain = ctx.createGain();
+        vhsGain.gain.setValueAtTime(0.0001, now);
+        vhsGain.gain.linearRampToValueAtTime(0.16, now + 0.06);
+        vhsGain.gain.setValueAtTime(0.14, now + 1.72);
+        vhsGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        vhsSrc.connect(vhsFilter);
+        vhsFilter.connect(vhsGain);
+        vhsGain.connect(ctx.destination);
+        vhsSrc.start(now, Math.random() * 0.5);
+        vhsSrc.stop(now + dur + 0.03);
+
+        // Staggered VHS glitch crackle pops
+        const crackleOffsets = [0.08, 0.27, 0.54, 0.79, 1.05, 1.38, 1.62, 1.84];
+        for (let i = 0; i < crackleOffsets.length; i++) {
+            const t = now + crackleOffsets[i];
+            this._noise(ctx, {
+                startTime: t,
+                duration: 0.035 + (i % 3) * 0.015,
+                filterType: 'highpass',
+                filterFreq: 1800 + (i * 320),
+                filterQ: 2.5,
+                volume: 0.24,
+                attack: 0.002
+            });
+            this._tone(ctx, {
+                startTime: t,
+                duration: 0.04,
+                type: 'square',
+                freq: 140 + (i % 4) * 95,
+                freqEnd: 70,
+                filterFreq: 950,
+                volume: 0.08,
+                attack: 0.002
+            });
+        }
+
+        // Hollow eerie whisper formant tone (unsettling beating pair + tritone ghost)
+        const formant = ctx.createBiquadFilter();
+        formant.type = 'bandpass';
+        formant.frequency.setValueAtTime(620, now);
+        formant.frequency.linearRampToValueAtTime(980, now + 0.7);
+        formant.frequency.linearRampToValueAtTime(460, now + 1.45);
+        formant.frequency.linearRampToValueAtTime(740, now + dur);
+        formant.Q.setValueAtTime(6.5, now);
+
+        const toneGain = ctx.createGain();
+        toneGain.gain.setValueAtTime(0.0001, now);
+        toneGain.gain.linearRampToValueAtTime(0.26, now + 0.14);
+        toneGain.gain.setValueAtTime(0.22, now + 1.65);
+        toneGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        formant.connect(toneGain);
+        toneGain.connect(ctx.destination);
+
+        const eerieFreqs = [
+            { f1: 218.0, f2: 211.0, type: 'sine', vol: 0.45 },
+            { f1: 223.5, f2: 217.5, type: 'triangle', vol: 0.35 },
+            { f1: 311.1, f2: 299.0, type: 'sine', vol: 0.22 }
+        ];
+        for (let i = 0; i < eerieFreqs.length; i++) {
+            const ef = eerieFreqs[i];
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = ef.type;
+            osc.frequency.setValueAtTime(ef.f1, now);
+            osc.frequency.linearRampToValueAtTime(ef.f2, now + dur);
+            g.gain.setValueAtTime(ef.vol, now);
+            osc.connect(g);
+            g.connect(formant);
+            osc.start(now);
+            osc.stop(now + dur + 0.03);
+        }
+
+        // Low eerie dread hum underneath
+        this._tone(ctx, {
+            startTime: now,
+            duration: dur,
+            type: 'sine',
+            freq: 62,
+            freqEnd: 54,
+            volume: 0.18,
+            attack: 0.12
+        });
     }
 };

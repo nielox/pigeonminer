@@ -6,6 +6,10 @@ const ui = {
     _scaryJumpscareTimer: null,
     _darkFigureJumpscareTimer: null,
     _sigeonWormTimer: null,
+    _helloNielsTimer: null,
+    noClickingActive: false,
+    noClickingStrikes: 0,
+    _noClickingTimer: null,
 
     formatNumber: function(num) {
         if (typeof num !== 'number' || isNaN(num)) return '0';
@@ -271,13 +275,99 @@ const ui = {
             if (this._darkFigureJumpscareTimer) clearTimeout(this._darkFigureJumpscareTimer);
             this._darkFigureJumpscareTimer = setTimeout(function() {
                 overlay.classList.remove('active');
-            }, 1250);
+            }, 1500);
         }
         if (typeof sfx !== 'undefined' && typeof sfx.playDarkFigureJumpscare === 'function') {
             sfx.playDarkFigureJumpscare();
         }
         if (typeof engine !== 'undefined') {
-            engine.shakeIntensity = Math.max(engine.shakeIntensity || 0, 2.2);
+            engine.shakeIntensity = Math.max(engine.shakeIntensity || 0, 2.5);
+        }
+    },
+
+    triggerNoClickingWarning: function() {
+        const overlay = document.getElementById('no-clicking-overlay');
+        const counter = document.getElementById('no-clicking-counter');
+        this.noClickingStrikes = 0;
+        this.noClickingActive = true;
+        if (counter) {
+            counter.innerText = 'DO NOT CLICK! (0 / 3)';
+        }
+        if (overlay) {
+            overlay.classList.add('active');
+        }
+        if (typeof sfx !== 'undefined' && typeof sfx.playDragonWarning === 'function') {
+            sfx.playDragonWarning();
+        }
+        if (this._noClickingTimer) clearTimeout(this._noClickingTimer);
+        const self = this;
+        this._noClickingTimer = setTimeout(function() {
+            self.noClickingActive = false;
+            self.noClickingStrikes = 0;
+            self._noClickingTimer = null;
+            if (overlay) overlay.classList.remove('active');
+        }, 10000);
+    },
+
+    handleNoClickingClick: function() {
+        if (!this.noClickingActive) return;
+        this.noClickingStrikes++;
+
+        const overlay = document.getElementById('no-clicking-overlay');
+        const counter = document.getElementById('no-clicking-counter');
+        const card = overlay ? overlay.querySelector('.no-clicking-card') : null;
+
+        if (counter) {
+            counter.innerText = 'DO NOT CLICK! (' + this.noClickingStrikes + ' / 3)';
+        }
+        if (card) {
+            card.classList.remove('strike-shake');
+            void card.offsetWidth;
+            card.classList.add('strike-shake');
+        }
+        if (typeof sfx !== 'undefined' && typeof sfx.playDragonWarning === 'function') {
+            sfx.playDragonWarning();
+        }
+
+        if (this._noClickingTimer) {
+            clearTimeout(this._noClickingTimer);
+            this._noClickingTimer = null;
+        }
+
+        if (this.noClickingStrikes >= 3) {
+            this.noClickingActive = false;
+            if (overlay) overlay.classList.remove('active');
+            if (typeof engine !== 'undefined' && engine.spawnColossalBlackDragonSnatch) {
+                engine.spawnColossalBlackDragonSnatch();
+            }
+            return;
+        }
+
+        const self = this;
+        this._noClickingTimer = setTimeout(function() {
+            self.noClickingActive = false;
+            self.noClickingStrikes = 0;
+            self._noClickingTimer = null;
+            if (overlay) overlay.classList.remove('active');
+        }, 10000);
+    },
+
+    triggerHelloNiels: function() {
+        const overlay = document.getElementById('hello-niels-overlay');
+        if (overlay) {
+            overlay.classList.remove('active');
+            void overlay.offsetWidth;
+            overlay.classList.add('active');
+            if (this._helloNielsTimer) clearTimeout(this._helloNielsTimer);
+            this._helloNielsTimer = setTimeout(function() {
+                overlay.classList.remove('active');
+            }, 2000);
+        }
+        if (typeof sfx !== 'undefined' && typeof sfx.playGlitchWhisper === 'function') {
+            sfx.playGlitchWhisper();
+        }
+        if (typeof engine !== 'undefined') {
+            engine.shakeIntensity = Math.max(engine.shakeIntensity || 0, 0.8);
         }
     },
 

@@ -1246,6 +1246,43 @@ const game = {
         ui.showToast('Unequipped all pigeons.');
     },
 
+    stealActivePigeon: function(slotIndex) {
+        if (typeof slotIndex !== 'number' || slotIndex < 0 || slotIndex >= GAME_STATE.equipped.length) {
+            return;
+        }
+        const stolenType = GAME_STATE.equipped[slotIndex];
+        GAME_STATE.equipped.splice(slotIndex, 1);
+        if (Array.isArray(GAME_STATE.equippedBirthTimes)) {
+            GAME_STATE.equippedBirthTimes.splice(slotIndex, 1);
+        }
+
+        const inv = GAME_STATE.inventory[stolenType];
+        if (inv) {
+            if (inv.m > 0) inv.m--;
+            else if (inv.f > 0) inv.f--;
+        }
+
+        let totalOwned = 0;
+        for (const k in GAME_STATE.inventory) {
+            const entry = GAME_STATE.inventory[k];
+            if (entry) {
+                totalOwned += (entry.m || 0) + (entry.f || 0);
+            }
+        }
+        if (totalOwned <= 0) {
+            GAME_STATE.inventory.base = { m: 1, f: 0 };
+        }
+
+        this.saveGame();
+        ui.updateStats();
+        ui.populateInventory();
+        ui.showToast(
+            '🐉 THE BLACK DRAGON STOLE YOUR ' +
+            (PIGEON_TYPES[stolenType] ? PIGEON_TYPES[stolenType].name.toUpperCase() : 'PIGEON') +
+            ' FOREVER!'
+        );
+    },
+
     buySpecificPigeon: function(type, event) {
         if (event && event.stopPropagation) event.stopPropagation();
         const data = PIGEON_TYPES[type];

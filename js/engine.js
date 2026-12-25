@@ -49,6 +49,10 @@ const engine = {
     _wasDarkBlended: false,
     _normalFogDensity: 0.018,
 
+    // Colossal 3D Black Dragon Snatch Sequence state
+    colossalDragon: null,
+    colossalState: null,
+
     // Interactive orbit camera state
     cameraAngle: 0,
     targetCameraAngle: 0,
@@ -183,6 +187,13 @@ const engine = {
             if (typeof isSpinning !== 'undefined' && isSpinning) return;
             if (!_this.camera) return;
 
+            // FIRST: If "NO CLICKING!" warning is active, every click counts toward the 3 clicks!
+            if (typeof ui !== 'undefined' && ui && ui.noClickingActive) {
+                if (typeof ui.handleNoClickingClick === 'function') {
+                    ui.handleNoClickingClick();
+                }
+            }
+
             const vw = window.innerWidth || 1;
             const vh = window.innerHeight || 1;
             mouse.x = (clientX / vw) * 2 - 1;
@@ -215,29 +226,39 @@ const engine = {
                     }
 
                     p.userData.rotationSpeed = 0;
-                    const roll = Math.random() * 101.6;
+                    const roll = Math.random() * 102.7;
                     if (roll < 0.1) {
                         // 0.1% chance: Unlock Hidden Pigeon!
                         if (typeof game !== 'undefined' && typeof game.unlockHiddenPigeon === 'function') {
                             game.unlockHiddenPigeon();
                         }
-                    } else if (roll < 0.6) {
-                        // 0.5% chance: 3D Scary Black Figure in the pigeon world for 2 minutes, teleporting!
+                    } else if (roll < 0.2) {
+                        // 0.1% chance: "Hello, NIels." for 2 seconds!
+                        if (typeof ui !== 'undefined' && typeof ui.triggerHelloNiels === 'function') {
+                            ui.triggerHelloNiels();
+                        }
+                    } else if (roll < 0.7) {
+                        // 0.5% chance: 1-minute red-glowing Black Figure + black fog + finale jumpscare!
                         _this.startDarkFigure3D();
-                    } else if (roll < 1.6) {
+                    } else if (roll < 1.7) {
+                        // 1% chance: "NO CLICKING!" dragon warning!
+                        if (typeof ui !== 'undefined' && typeof ui.triggerNoClickingWarning === 'function') {
+                            ui.triggerNoClickingWarning();
+                        }
+                    } else if (roll < 2.7) {
                         // 1% chance: Sigeon Worm Pigeon picture for 3 seconds
                         if (typeof ui !== 'undefined' && typeof ui.triggerSigeonWorm === 'function') {
                             ui.triggerSigeonWorm();
                         }
-                    } else if (roll < 6.6) {
+                    } else if (roll < 7.7) {
                         // 5% chance: Very scary pigeon face jumpscare
                         if (typeof ui !== 'undefined' && typeof ui.triggerScaryJumpscare === 'function') {
                             ui.triggerScaryJumpscare();
                         }
-                    } else if (roll < 26.6) {
+                    } else if (roll < 27.7) {
                         // 20% chance: Pigeon poops!
                         _this.spawnPigeonPoop(p, clientX, clientY);
-                    } else if (roll < 51.6) {
+                    } else if (roll < 52.7) {
                         // 25% chance: Jumpscare with this pigeon's face
                         if (typeof ui !== 'undefined' && typeof ui.triggerPigeonJumpscare === 'function') {
                             ui.triggerPigeonJumpscare(p.userData.type || 'base');
@@ -1661,7 +1682,7 @@ const engine = {
                         }
                         if (this.darkFigure3D.userData.eyeGlints) {
                             const glints = this.darkFigure3D.userData.eyeGlints;
-                            const glintIntensity = 0.78 + Math.sin(time * 3.8) * 0.22;
+                            const glintIntensity = 1.65 + Math.sin(time * 4.2) * 0.35;
                             for (let g = 0; g < glints.length; g++) {
                                 if (glints[g] && glints[g].material) {
                                     glints[g].material.emissiveIntensity = glintIntensity;
@@ -1695,6 +1716,100 @@ const engine = {
                         };
                         this.scene.add(wisp);
                         this.particles.push(wisp);
+                    }
+                }
+            }
+        }
+
+        // Colossal 3D Black Dragon Snatch Sequence update
+        if (this.colossalDragon && this.colossalState) {
+            const cs = this.colossalState;
+            cs.timer += delta;
+
+            const dUd = this.colossalDragon.userData || {};
+            const flapSpeed = cs.phase === 'grab' ? 11.0 : 7.5;
+            const flapVal = Math.sin(time * flapSpeed);
+            if (dUd.wingL && dUd.wingR) {
+                dUd.wingL.rotation.z = 0.22 + flapVal * 0.54;
+                dUd.wingR.rotation.z = -0.22 - flapVal * 0.54;
+                dUd.wingL.rotation.y = -0.14 + Math.cos(time * flapSpeed) * 0.16;
+                dUd.wingR.rotation.y = 0.14 - Math.cos(time * flapSpeed) * 0.16;
+            }
+            if (dUd.tail) {
+                dUd.tail.rotation.y = Math.sin(time * 4.8) * 0.26;
+                dUd.tail.rotation.x = Math.sin(time * 2.4) * 0.08;
+            }
+
+            if (cs.phase === 'swoop_in') {
+                const t = Math.min(1, cs.timer / 1.5);
+                const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+                this.colossalDragon.position.lerpVectors(cs.startPos, cs.targetPos, ease);
+                this.colossalDragon.lookAt(cs.targetPos.x, cs.targetPos.y - 1.5, cs.targetPos.z);
+
+                if (cs.timer >= 1.5) {
+                    cs.phase = 'grab';
+                    cs.timer = 0;
+                    this.shakeIntensity = 2.4;
+
+                    if (typeof sfx !== 'undefined' && sfx && typeof sfx.playDragonSnatch === 'function') {
+                        sfx.playDragonSnatch();
+                    }
+
+                    const pg = cs.targetPg;
+                    if (pg) {
+                        const idxInSquad = this.pigeonGroups.indexOf(pg);
+                        if (idxInSquad !== -1) {
+                            this.pigeonGroups.splice(idxInSquad, 1);
+                        }
+                        this.scene.remove(pg);
+                        if (dUd.grabAnchor) {
+                            pg.position.set(0, 0, 0);
+                            pg.rotation.set(0, 0, 0);
+                            dUd.grabAnchor.add(pg);
+                            cs.grabbedMesh = pg;
+                        }
+                    }
+
+                    if (cs.targetSlotIndex >= 0 && typeof game !== 'undefined' && typeof game.stealActivePigeon === 'function') {
+                        game.stealActivePigeon(cs.targetSlotIndex);
+                    }
+                }
+            } else if (cs.phase === 'grab') {
+                this.colossalDragon.position.set(
+                    cs.targetPos.x,
+                    cs.targetPos.y + Math.sin(time * 18) * 0.12,
+                    cs.targetPos.z
+                );
+                if (cs.grabbedMesh) {
+                    cs.grabbedMesh.rotation.z = Math.sin(time * 26) * 0.25;
+                }
+
+                if (cs.timer >= 0.45) {
+                    cs.phase = 'fly_away';
+                    cs.timer = 0;
+                    this.shakeIntensity = 1.5;
+                    if (typeof sfx !== 'undefined' && sfx && typeof sfx.playColossalDragonRoar === 'function') {
+                        sfx.playColossalDragonRoar();
+                    }
+                }
+            } else if (cs.phase === 'fly_away') {
+                const t = Math.min(1, cs.timer / 2.6);
+                const ease = t * t * (3 - 2 * t);
+                this.colossalDragon.position.lerpVectors(cs.targetPos, cs.exitPos, ease);
+                this.colossalDragon.lookAt(cs.exitPos);
+
+                if (cs.grabbedMesh) {
+                    cs.grabbedMesh.rotation.z = Math.sin(time * 22) * 0.30;
+                }
+
+                if (cs.timer >= 2.6) {
+                    this.scene.remove(this.colossalDragon);
+                    this.disposeHierarchy(this.colossalDragon);
+                    this.colossalDragon = null;
+                    this.colossalState = null;
+
+                    if (typeof GAME_STATE !== 'undefined' && GAME_STATE.equipped) {
+                        this.loadSquad(GAME_STATE.equipped);
                     }
                 }
             }
@@ -2014,7 +2129,7 @@ const engine = {
 
         this.darkFigureActive = true;
         this.darkFigureStartTime = Date.now();
-        this.darkFigureEndTime = this.darkFigureStartTime + 120000; // 2 minutes
+        this.darkFigureEndTime = this.darkFigureStartTime + 60000; // 1 minute
         this.darkFigure3D.visible = true;
 
         if (typeof sfx !== 'undefined' && sfx && typeof sfx.playDarkFigureAppear === 'function') {
@@ -2033,7 +2148,7 @@ const engine = {
 
     teleportDarkFigure3D: function (isInitial) {
         if (!this.darkFigure3D || !this.scene) return;
-        const progress = Math.min(1, Math.max(0, (Date.now() - (this.darkFigureStartTime || Date.now())) / 120000));
+        const progress = Math.min(1, Math.max(0, (Date.now() - (this.darkFigureStartTime || Date.now())) / 60000));
 
         const cornerDirs = [
             [-0.85, -0.75],
@@ -2113,6 +2228,46 @@ const engine = {
                 ui.triggerDarkFigureJumpscare();
             }
         }
+    },
+
+    spawnColossalBlackDragonSnatch: function () {
+        if (this.colossalDragon || this.colossalState || !this.scene) return;
+        if (typeof pigeonBuilder === 'undefined' || typeof pigeonBuilder.createColossalBlackDragon !== 'function') return;
+
+        let targetPg = null;
+        let targetSlotIndex = -1;
+        let targetBasePos = new THREE.Vector3(0, 0, 1.5);
+
+        if (this.pigeonGroups && this.pigeonGroups.length > 0) {
+            const targetIdx = Math.floor(Math.random() * this.pigeonGroups.length);
+            targetPg = this.pigeonGroups[targetIdx];
+            if (targetPg) {
+                targetSlotIndex = (targetPg.userData && targetPg.userData.slotIndex !== undefined)
+                    ? targetPg.userData.slotIndex
+                    : targetIdx;
+                targetBasePos.copy(targetPg.position);
+            }
+        }
+
+        this.colossalDragon = pigeonBuilder.createColossalBlackDragon();
+        this.colossalDragon.position.set(0, 19, -28);
+        this.scene.add(this.colossalDragon);
+
+        if (typeof sfx !== 'undefined' && sfx && typeof sfx.playColossalDragonRoar === 'function') {
+            sfx.playColossalDragonRoar();
+        }
+        this.shakeIntensity = 2.0;
+
+        this.colossalState = {
+            phase: 'swoop_in',
+            timer: 0,
+            targetSlotIndex: targetSlotIndex,
+            targetPg: targetPg,
+            grabbedMesh: null,
+            startPos: new THREE.Vector3(0, 19, -28),
+            targetPos: new THREE.Vector3(targetBasePos.x, targetBasePos.y + 1.5, targetBasePos.z),
+            exitPos: new THREE.Vector3(targetBasePos.x + 12, 34, -48)
+        };
     },
 
     resetCamera: function () {

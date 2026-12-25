@@ -293,38 +293,267 @@ button,
 }
 
 /* 2b. Terrifying Dark Figure Finale Jumpscare */
-#jumpscare-dark-figure-overlay.active {
+#jumpscare-dark-figure-overlay {
+    z-index: 99999 !important;
     background: #000000;
-    animation: darkFigureStrobe 0.11s steps(2, end) infinite;
+}
+
+#jumpscare-dark-figure-overlay.active {
+    display: flex !important;
+    opacity: 1 !important;
+    background: #000000;
+    animation: horrorBrutalStrobe 0.09s steps(2, end) infinite;
 }
 
 #jumpscare-dark-figure-img {
     width: 100vw;
     height: 100vh;
     object-fit: cover;
-    will-change: transform, scale, filter, opacity;
+    display: block;
+    opacity: 1 !important;
+    will-change: transform, filter, opacity;
 }
 
 #jumpscare-dark-figure-overlay.active #jumpscare-dark-figure-img {
-    animation:
-        darkFigureSlam 1.25s cubic-bezier(0.1, 0.92, 0.2, 1) forwards,
-        scaryShake 1.25s cubic-bezier(0.12, 0.92, 0.22, 1) forwards;
+    animation: horrorLungeShake 1.5s cubic-bezier(0.08, 0.92, 0.18, 1) forwards;
 }
 
-@keyframes darkFigureStrobe {
+.horror-scanlines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 5;
+    background:
+        repeating-linear-gradient(
+            0deg,
+            rgba(0, 0, 0, 0.34) 0px,
+            rgba(0, 0, 0, 0.34) 2px,
+            transparent 2px,
+            transparent 4px
+        ),
+        radial-gradient(circle at center, transparent 42%, rgba(0, 0, 0, 0.72) 100%);
+    mix-blend-mode: multiply;
+    opacity: 0.78;
+}
+
+@keyframes horrorBrutalStrobe {
     0%   { background-color: #000000; }
-    50%  { background-color: #e5e7eb; }
-    100% { background-color: #020205; }
+    50%  { background-color: #dc2626; }
+    100% { background-color: #050000; }
 }
 
-@keyframes darkFigureSlam {
-    0%   { scale: 0.3; }
-    10%  { scale: 1.45; }
-    24%  { scale: 1.36; }
-    42%  { scale: 1.45; }
-    65%  { scale: 1.38; }
-    85%  { scale: 1.44; }
-    100% { scale: 1.32; }
+@keyframes horrorLungeShake {
+    0%   { transform: scale(0.65) translate(0, 0) rotate(-6deg); filter: contrast(2.8) brightness(2.2) saturate(1.4); opacity: 1; }
+    8%   { transform: scale(1.38) translate(-34px, 22px) rotate(5deg); filter: contrast(2.6) brightness(1.8) saturate(1.8); opacity: 1; }
+    16%  { transform: scale(1.28) translate(36px, -26px) rotate(-6deg); filter: contrast(3.0) brightness(0.95) saturate(2.4) sepia(0.35) hue-rotate(-30deg); opacity: 1; }
+    24%  { transform: scale(1.38) translate(-30px, -22px) rotate(6deg); filter: contrast(2.9) brightness(2.0) saturate(1.5); opacity: 1; }
+    32%  { transform: scale(1.30) translate(32px, 26px) rotate(-5deg); filter: contrast(2.4) brightness(1.15) saturate(2.2); opacity: 1; }
+    42%  { transform: scale(1.38) translate(-28px, 18px) rotate(5deg); filter: contrast(3.1) brightness(2.1) saturate(1.3); opacity: 1; }
+    52%  { transform: scale(1.32) translate(28px, -24px) rotate(-5deg); filter: contrast(2.6) brightness(1.0) saturate(2.5) sepia(0.3) hue-rotate(-25deg); opacity: 1; }
+    62%  { transform: scale(1.38) translate(-24px, -16px) rotate(4deg); filter: contrast(2.8) brightness(1.9) saturate(1.6); opacity: 1; }
+    74%  { transform: scale(1.34) translate(22px, 18px) rotate(-4deg); filter: contrast(2.5) brightness(1.25) saturate(2.0); opacity: 1; }
+    86%  { transform: scale(1.37) translate(-16px, 12px) rotate(3deg); filter: contrast(2.9) brightness(1.75) saturate(1.7); opacity: 1; }
+    94%  { transform: scale(1.35) translate(10px, -10px) rotate(-2deg); filter: contrast(2.4) brightness(1.2); opacity: 1; }
+    100% { transform: scale(1.38) translate(0, 0) rotate(0deg); filter: contrast(2.2) brightness(1.0); opacity: 1; }
+}
+
+/* 2c. NO CLICKING! Black Dragon Warning Banner */
+#no-clicking-overlay {
+    position: fixed;
+    top: max(18px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9000;
+    pointer-events: none;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    width: min(92vw, 440px);
+}
+
+#no-clicking-overlay.active {
+    display: flex;
+}
+
+.no-clicking-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 24px 16px 24px;
+    border-radius: 18px;
+    background: linear-gradient(160deg, rgba(12, 6, 14, 0.96) 0%, rgba(28, 6, 12, 0.96) 100%);
+    border: 3px solid #ef4444;
+    box-shadow:
+        0 0 28px rgba(239, 68, 68, 0.85),
+        0 0 60px rgba(185, 28, 28, 0.55),
+        inset 0 0 24px rgba(239, 68, 68, 0.25);
+    text-align: center;
+    width: 100%;
+    animation: dragonBannerPulse 0.85s ease-in-out infinite;
+}
+
+.no-clicking-card.strike-shake {
+    animation: dragonStrikeShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both !important;
+}
+
+.no-clicking-card img {
+    width: 96px;
+    height: 96px;
+    object-fit: cover;
+    border-radius: 14px;
+    border: 2.5px solid #f87171;
+    box-shadow: 0 0 20px rgba(239, 68, 68, 0.75);
+    background: #090308;
+}
+
+.no-clicking-title {
+    font-size: clamp(1.7rem, 6vw, 2.45rem);
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #ef4444;
+    text-shadow:
+        0 0 14px rgba(239, 68, 68, 0.95),
+        0 0 32px rgba(185, 28, 28, 0.9),
+        0 3px 0 #450a0a;
+    animation: noClickTitleJitter 0.24s steps(2, end) infinite;
+}
+
+#no-clicking-counter {
+    font-size: 0.95rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #fecaca;
+    background: rgba(127, 29, 29, 0.75);
+    border: 1.5px solid rgba(248, 113, 113, 0.75);
+    border-radius: 999px;
+    padding: 4px 16px;
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
+}
+
+@keyframes dragonBannerPulse {
+    0%, 100% {
+        box-shadow: 0 0 24px rgba(239, 68, 68, 0.8), 0 0 54px rgba(185, 28, 28, 0.5), inset 0 0 20px rgba(239, 68, 68, 0.2);
+        transform: scale(1);
+    }
+    50% {
+        box-shadow: 0 0 38px rgba(239, 68, 68, 1), 0 0 80px rgba(220, 38, 38, 0.75), inset 0 0 30px rgba(239, 68, 68, 0.4);
+        transform: scale(1.03);
+    }
+}
+
+@keyframes noClickTitleJitter {
+    0%   { transform: translate(-2px, 1px) rotate(-1deg); }
+    50%  { transform: translate(2px, -1px) rotate(1deg); }
+    100% { transform: translate(-1px, 0px) rotate(0deg); }
+}
+
+@keyframes dragonStrikeShake {
+    0%   { transform: translate(0, 0) scale(1.06); border-color: #ffffff; }
+    15%  { transform: translate(-18px, -8px) rotate(-3deg) scale(1.08); }
+    30%  { transform: translate(18px, 8px) rotate(3deg) scale(1.06); }
+    45%  { transform: translate(-14px, 6px) rotate(-2deg); }
+    60%  { transform: translate(14px, -6px) rotate(2deg); }
+    75%  { transform: translate(-8px, 3px) rotate(-1deg); }
+    100% { transform: translate(0, 0) rotate(0deg) scale(1); border-color: #ef4444; }
+}
+
+/* 2d. "Hello, NIels." Analog Horror Glitch Overlay */
+#hello-niels-overlay {
+    z-index: 99998 !important;
+    background: #000000;
+}
+
+#hello-niels-overlay.active {
+    display: flex !important;
+    opacity: 1 !important;
+}
+
+#hello-niels-img {
+    position: absolute;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    object-fit: cover;
+    display: block;
+    filter: contrast(1.45) brightness(0.72) saturate(0.55);
+    animation: nielsBgJitter 0.22s steps(2, end) infinite;
+}
+
+.hello-niels-text {
+    position: relative;
+    z-index: 6;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: clamp(2.6rem, 11vw, 6.2rem);
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    color: #f8fafc;
+    text-align: center;
+    padding: 0 16px;
+    text-shadow:
+        0 0 18px rgba(255, 255, 255, 0.85),
+        0 0 38px rgba(239, 68, 68, 0.9),
+        0 4px 16px #000000;
+    animation: nielsGlitch 0.32s steps(2, end) infinite;
+}
+
+.hello-niels-text::before,
+.hello-niels-text::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    padding: 0 16px;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.hello-niels-text::before {
+    color: #ff003c;
+    text-shadow: -4px 0 #ff003c;
+    transform: translate(-5px, -2px);
+    animation: nielsGlitchSlice1 0.28s steps(2, end) infinite;
+}
+
+.hello-niels-text::after {
+    color: #00f5ff;
+    text-shadow: 4px 0 #00f5ff;
+    transform: translate(5px, 2px);
+    animation: nielsGlitchSlice2 0.24s steps(2, end) infinite;
+}
+
+@keyframes nielsBgJitter {
+    0%   { transform: scale(1.04) translate(-2px, 1px); }
+    50%  { transform: scale(1.06) translate(3px, -2px); filter: contrast(1.65) brightness(0.62) saturate(0.4); }
+    100% { transform: scale(1.04) translate(-1px, 2px); }
+}
+
+@keyframes nielsGlitch {
+    0%   { transform: translate(0, 0) skew(0deg); opacity: 1; }
+    20%  { transform: translate(-4px, 2px) skew(-4deg); opacity: 0.92; }
+    40%  { transform: translate(5px, -2px) skew(5deg); opacity: 1; }
+    60%  { transform: translate(-3px, -3px) skew(-2deg); opacity: 0.86; }
+    80%  { transform: translate(4px, 3px) skew(3deg); opacity: 1; }
+    100% { transform: translate(0, 0) skew(0deg); opacity: 1; }
+}
+
+@keyframes nielsGlitchSlice1 {
+    0%   { clip-path: inset(8% 0 72% 0); transform: translate(-7px, -2px); }
+    25%  { clip-path: inset(42% 0 38% 0); transform: translate(6px, 2px); }
+    50%  { clip-path: inset(70% 0 10% 0); transform: translate(-8px, 1px); }
+    75%  { clip-path: inset(18% 0 60% 0); transform: translate(5px, -3px); }
+    100% { clip-path: inset(52% 0 24% 0); transform: translate(-6px, 2px); }
+}
+
+@keyframes nielsGlitchSlice2 {
+    0%   { clip-path: inset(62% 0 14% 0); transform: translate(7px, 2px); }
+    25%  { clip-path: inset(12% 0 68% 0); transform: translate(-6px, -2px); }
+    50%  { clip-path: inset(36% 0 42% 0); transform: translate(8px, -1px); }
+    75%  { clip-path: inset(76% 0 6% 0); transform: translate(-5px, 3px); }
+    100% { clip-path: inset(22% 0 54% 0); transform: translate(6px, -2px); }
 }
 
 /* 3. Ultra-Rare 1% Sigeon Worm Pigeon Overlay */

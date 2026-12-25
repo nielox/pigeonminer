@@ -807,29 +807,41 @@ const pigeonBuilder = {
         const group = new THREE.Group();
 
         const matVoid = new THREE.MeshStandardMaterial({
-            color: 0x030305,
-            roughness: 0.96,
-            metalness: 0.03
+            color: 0x050306,
+            emissive: 0x3b0408,
+            emissiveIntensity: 0.55,
+            roughness: 0.90,
+            metalness: 0.08
         });
         const matBoneShadow = new THREE.MeshStandardMaterial({
-            color: 0x08080c,
-            roughness: 0.95,
-            metalness: 0.06
+            color: 0x0e070a,
+            emissive: 0x3b0408,
+            emissiveIntensity: 0.55,
+            roughness: 0.86,
+            metalness: 0.12
         });
         const matShroud = new THREE.MeshStandardMaterial({
-            color: 0x030305,
-            roughness: 0.97,
-            metalness: 0.02,
+            color: 0x040305,
+            emissive: 0x2a0306,
+            emissiveIntensity: 0.40,
+            roughness: 0.94,
+            metalness: 0.04,
             side: THREE.DoubleSide
         });
         const matSocket = new THREE.MeshBasicMaterial({ color: 0x000000 });
         const matEyeGlint = new THREE.MeshStandardMaterial({
-            color: 0xd6d3d1,
-            emissive: 0x9ca3af,
-            emissiveIntensity: 0.95,
-            roughness: 0.16,
+            color: 0xffd6d6,
+            emissive: 0xff2222,
+            emissiveIntensity: 1.8,
+            roughness: 0.12,
             metalness: 0.05
         });
+
+        // Terrifying crimson-red glow illuminating its gaunt skull, hollow cheekbones, bony fingers & shroud through the black fog
+        const redGlowLight = new THREE.PointLight(0xdc2626, 3.2, 9.0);
+        redGlowLight.position.set(0, 2.85, 0.95);
+        group.add(redGlowLight);
+        group.userData.redGlowLight = redGlowLight;
 
         // --- 1. Trailing tattered layered cloak/shroud skirt widening at the ground (y = 0 to ~2.12) ---
         const innerCore = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.54, 2.02, 16), matVoid);
@@ -1094,6 +1106,299 @@ const pigeonBuilder = {
         group.userData.eyeGlints = eyeGlints;
 
         return group;
+    },
+
+    // EXTREMELY HUGE Colossal Pitch-Black Obsidian Dragon with blazing red eyes & grasping talons
+    createColossalBlackDragon: function() {
+        const dragonGroup = new THREE.Group();
+
+        // Inner scaled model root (~4.0x colossal scale) so grabAnchor stays at scale 1.0 for snatched pigeons
+        const modelRoot = new THREE.Group();
+        modelRoot.scale.setScalar(4.0);
+        modelRoot.position.set(0, 1.35, 0);
+        dragonGroup.add(modelRoot);
+
+        // Obsidian scaled materials
+        const texObsidian = texGen.generateScale('#121216', '#040406', false);
+        const texWingMem = texGen.generateScale('#1b060a', '#060608', false);
+
+        const matObsidian = new THREE.MeshStandardMaterial({
+            map: texObsidian,
+            color: 0x121216,
+            roughness: 0.35,
+            metalness: 0.45,
+            emissive: 0x160204,
+            emissiveIntensity: 0.35
+        });
+        const matObsidianDark = new THREE.MeshStandardMaterial({
+            color: 0x06060a,
+            roughness: 0.30,
+            metalness: 0.55,
+            emissive: 0x120103,
+            emissiveIntensity: 0.25
+        });
+        const matBellyPlate = new THREE.MeshStandardMaterial({
+            color: 0x141016,
+            roughness: 0.42,
+            metalness: 0.48,
+            emissive: 0x220408,
+            emissiveIntensity: 0.30
+        });
+        const matWingMem = new THREE.MeshStandardMaterial({
+            map: texWingMem,
+            color: 0x14080b,
+            emissive: 0x2a0408,
+            emissiveIntensity: 0.32,
+            roughness: 0.55,
+            metalness: 0.18,
+            side: THREE.DoubleSide
+        });
+        const matWingBone = new THREE.MeshStandardMaterial({
+            color: 0x07070b,
+            roughness: 0.32,
+            metalness: 0.58,
+            emissive: 0x180205,
+            emissiveIntensity: 0.25
+        });
+        const matFang = new THREE.MeshStandardMaterial({
+            color: 0xe7e5e4,
+            roughness: 0.20,
+            metalness: 0.25
+        });
+        const matBlazingEye = new THREE.MeshStandardMaterial({
+            color: 0xff0000,
+            emissive: 0xff0000,
+            emissiveIntensity: 2.5,
+            roughness: 0.08,
+            metalness: 0.1
+        });
+
+        // --- 1. Massive Armored Obsidian Torso & Chest ---
+        const torso = new THREE.Mesh(new THREE.SphereGeometry(0.46, 22, 18), matObsidian);
+        torso.scale.set(0.96, 0.88, 1.55);
+        torso.position.set(0, 0.32, 0.0);
+        torso.castShadow = true;
+        modelRoot.add(torso);
+
+        const chest = new THREE.Mesh(new THREE.SphereGeometry(0.38, 18, 16), matObsidian);
+        chest.scale.set(1.05, 0.96, 1.05);
+        chest.position.set(0, 0.36, 0.36);
+        chest.castShadow = true;
+        modelRoot.add(chest);
+
+        // Segmented obsidian belly plates
+        for (let b = 0; b < 5; b++) {
+            const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.28 - b * 0.02, 0.30 - b * 0.02, 0.14, 12), matBellyPlate);
+            plate.scale.set(1.05, 0.45, 0.95);
+            plate.position.set(0, 0.04 + b * 0.015, 0.44 - b * 0.20);
+            modelRoot.add(plate);
+        }
+
+        // Razor-sharp obsidian dorsal spine ridge running along back
+        for (let s = 0; s < 6; s++) {
+            const spH = 0.22 + (s === 2 ? 0.08 : 0);
+            const spine = new THREE.Mesh(new THREE.ConeGeometry(0.055, spH, 5), matObsidianDark);
+            spine.position.set(0, 0.72 - Math.abs(s - 2) * 0.03, 0.42 - s * 0.22);
+            spine.rotation.x = -0.45;
+            modelRoot.add(spine);
+        }
+
+        // --- 2. Powerful Serpentine Neck & Massive Horned/Fanged Dragon Skull ---
+        const neck1 = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.28, 0.52, 14), matObsidian);
+        neck1.position.set(0, 0.56, 0.68);
+        neck1.rotation.x = 0.62;
+        neck1.castShadow = true;
+        modelRoot.add(neck1);
+
+        const neck2 = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.21, 0.46, 14), matObsidian);
+        neck2.position.set(0, 0.78, 0.98);
+        neck2.rotation.x = 0.42;
+        neck2.castShadow = true;
+        modelRoot.add(neck2);
+
+        // Neck spines
+        for (let ns = 0; ns < 3; ns++) {
+            const nSpine = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.18, 5), matObsidianDark);
+            nSpine.position.set(0, 0.70 + ns * 0.11, 0.62 + ns * 0.14);
+            nSpine.rotation.x = -0.55;
+            modelRoot.add(nSpine);
+        }
+
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 0.94, 1.18);
+        modelRoot.add(headGroup);
+
+        // Blazing crimson head point light
+        const headLight = new THREE.PointLight(0xff1111, 4.5, 16);
+        headLight.position.set(0, 0.12, 0.45);
+        headGroup.add(headLight);
+
+        // Broad sculpted cranium & heavy brow ridges
+        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.27, 18, 16), matObsidian);
+        skull.scale.set(1.06, 0.88, 1.26);
+        skull.castShadow = true;
+        headGroup.add(skull);
+
+        // Elongated upper snout
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.46), matObsidian);
+        snout.position.set(0, -0.01, 0.36);
+        snout.castShadow = true;
+        headGroup.add(snout);
+
+        const noseHorn = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.15, 6), matObsidianDark);
+        noseHorn.position.set(0, 0.11, 0.54);
+        noseHorn.rotation.x = -0.35;
+        headGroup.add(noseHorn);
+
+        // Snarling open lower jaw
+        const lowerJaw = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.09, 0.42), matObsidianDark);
+        lowerJaw.position.set(0, -0.15, 0.32);
+        lowerJaw.rotation.x = 0.24;
+        headGroup.add(lowerJaw);
+
+        // Sharp gleaming upper & lower fangs
+        for (let s = -1; s <= 1; s += 2) {
+            for (let f = 0; f < 3; f++) {
+                const uFang = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.095 - f * 0.012, 6), matFang);
+                uFang.rotation.x = Math.PI;
+                uFang.position.set(s * (0.088 - f * 0.008), -0.11, 0.52 - f * 0.10);
+                headGroup.add(uFang);
+
+                const lFang = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.075 - f * 0.01, 6), matFang);
+                lFang.position.set(s * (0.072 - f * 0.006), -0.12, 0.46 - f * 0.09);
+                headGroup.add(lFang);
+            }
+
+            // Fierce blazing crimson-red glowing eyes + heavy angled brow crest
+            const brow = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.045, 0.20), matObsidianDark);
+            brow.position.set(s * 0.15, 0.11, 0.16);
+            brow.rotation.z = -s * 0.32;
+            brow.rotation.y = s * 0.18;
+            headGroup.add(brow);
+
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 14), matBlazingEye);
+            eye.scale.set(0.85, 0.72, 1.35);
+            eye.position.set(s * 0.155, 0.055, 0.19);
+            headGroup.add(eye);
+
+            // Massive swept-back curved obsidian dragon horns
+            const hornBase = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.46, 10), matObsidianDark);
+            hornBase.position.set(s * 0.17, 0.22, -0.12);
+            hornBase.rotation.x = -0.82;
+            hornBase.rotation.z = -s * 0.30;
+            hornBase.castShadow = true;
+            headGroup.add(hornBase);
+
+            const hornTip = new THREE.Mesh(new THREE.ConeGeometry(0.040, 0.38, 8), matObsidianDark);
+            hornTip.position.set(s * 0.29, 0.42, -0.40);
+            hornTip.rotation.x = -1.18;
+            hornTip.rotation.z = -s * 0.38;
+            headGroup.add(hornTip);
+
+            // Secondary jagged cheek horn
+            const cheekHorn = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.24, 8), matObsidianDark);
+            cheekHorn.position.set(s * 0.22, -0.02, -0.08);
+            cheekHorn.rotation.x = -0.95;
+            cheekHorn.rotation.z = -s * 0.55;
+            headGroup.add(cheekHorn);
+        }
+
+        // --- 3. Colossal Sweeping Pitch-Black Bat-Dragon Wings (scale ~2.6) ---
+        const wingL = this.createDragonWing(1, matWingMem, matWingBone, 2.6);
+        wingL.position.set(0.36, 0.52, 0.14);
+        const wingR = this.createDragonWing(-1, matWingMem, matWingBone, 2.6);
+        wingR.position.set(-0.36, 0.52, 0.14);
+        modelRoot.add(wingL, wingR);
+
+        // --- 4. Massive Hanging Grasping Legs with Huge Obsidian Talons ---
+        for (let s = -1; s <= 1; s += 2) {
+            const legGroup = new THREE.Group();
+            legGroup.position.set(s * 0.28, 0.12, 0.08);
+
+            const pHip = new THREE.Vector3(0, 0, 0);
+            const pKnee = new THREE.Vector3(s * 0.08, -0.28, 0.10);
+            const pAnkle = new THREE.Vector3(-s * 0.02, -0.54, 0.02);
+
+            legGroup.add(this.makeBoneSegment(pHip, pKnee, 0.13, 0.095, matObsidian));
+            legGroup.add(this.makeBoneSegment(pKnee, pAnkle, 0.095, 0.072, matObsidianDark));
+
+            const footKnob = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), matObsidianDark);
+            footKnob.position.copy(pAnkle);
+            legGroup.add(footKnob);
+
+            // 4 huge curved grasping obsidian talons curling inward toward grabAnchor
+            const talonOffsets = [
+                { x: -s * 0.05, z: 0.10, rx: 0.55, rz: s * 0.28 },
+                { x: 0.0,       z: 0.12, rx: 0.62, rz: s * 0.12 },
+                { x: s * 0.055, z: 0.09, rx: 0.52, rz: -s * 0.12 },
+                { x: 0.0,       z: -0.09, rx: -0.68, rz: 0 } // Rear opposable hallux claw
+            ];
+            for (let t = 0; t < talonOffsets.length; t++) {
+                const to = talonOffsets[t];
+                const claw = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.22, 8), matObsidianDark);
+                claw.position.set(pAnkle.x + to.x, pAnkle.y - 0.09, pAnkle.z + to.z);
+                claw.rotation.x = Math.PI + to.rx;
+                claw.rotation.z = to.rz;
+                claw.castShadow = true;
+                legGroup.add(claw);
+            }
+
+            modelRoot.add(legGroup);
+        }
+
+        // --- 5. Long Colossal Sinuous Spiked Tail ---
+        const tailGroup = new THREE.Group();
+        tailGroup.position.set(0, 0.28, -0.62);
+        modelRoot.add(tailGroup);
+
+        let prevZ = 0;
+        let prevY = 0;
+        const tailSegs = 8;
+        for (let i = 0; i < tailSegs; i++) {
+            const frac = i / tailSegs;
+            const r1 = 0.22 * (1 - frac * 0.78);
+            const r2 = 0.22 * (1 - ((i + 1) / tailSegs) * 0.78);
+            const segLen = 0.34;
+            const nextZ = prevZ - segLen;
+            const nextY = prevY - 0.04 + Math.sin(frac * Math.PI * 1.5) * 0.05;
+
+            const seg = this.makeBoneSegment(
+                new THREE.Vector3(0, prevY, prevZ),
+                new THREE.Vector3(0, nextY, nextZ),
+                r1, r2, matObsidian
+            );
+            tailGroup.add(seg);
+
+            // Dorsal tail spike
+            const tSpike = new THREE.Mesh(new THREE.ConeGeometry(0.036 * (1 - frac * 0.5), 0.16 * (1 - frac * 0.35), 5), matObsidianDark);
+            tSpike.position.set(0, (prevY + nextY) * 0.5 + r1 * 0.9, (prevZ + nextZ) * 0.5);
+            tSpike.rotation.x = -0.55;
+            tailGroup.add(tSpike);
+
+            prevZ = nextZ;
+            prevY = nextY;
+        }
+
+        // Massive barbed obsidian tail spade
+        const tailSpade = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.44, 4), matObsidianDark);
+        tailSpade.scale.set(1.25, 1.0, 0.35);
+        tailSpade.rotation.x = -Math.PI / 2;
+        tailSpade.position.set(0, prevY, prevZ - 0.18);
+        tailGroup.add(tailSpade);
+
+        // --- 6. Unscaled Grab Anchor directly beneath the talons for attaching snatched pigeons ---
+        const grabAnchor = new THREE.Object3D();
+        grabAnchor.position.set(0, -0.75, 0.3);
+        dragonGroup.add(grabAnchor);
+
+        dragonGroup.userData.wingL = wingL;
+        dragonGroup.userData.wingR = wingR;
+        dragonGroup.userData.tail = tailGroup;
+        dragonGroup.userData.head = headGroup;
+        dragonGroup.userData.headLight = headLight;
+        dragonGroup.userData.grabAnchor = grabAnchor;
+
+        return dragonGroup;
     },
 
     // Helper: HALF WOLF, HALF ORCA hybrid for 'worca'
