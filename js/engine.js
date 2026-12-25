@@ -53,6 +53,9 @@ const engine = {
     colossalDragon: null,
     colossalState: null,
 
+    // Active Dancing, Pooping & Exploding Niels instances
+    activeNiels: [],
+
     // Interactive orbit camera state
     cameraAngle: 0,
     targetCameraAngle: 0,
@@ -73,7 +76,7 @@ const engine = {
     _tmpColorA: new THREE.Color(),
     _tmpColorB: new THREE.Color(),
     _tmpColorC: new THREE.Color(),
-    _horrorBgColor: new THREE.Color(0x020204),
+    _horrorBgColor: new THREE.Color(0x08060a),
     _horrorDirColor: new THREE.Color(0x333a4a),
     _horrorHemiSkyColor: new THREE.Color(0x0b0c12),
     _horrorHemiGroundColor: new THREE.Color(0x020204),
@@ -226,7 +229,7 @@ const engine = {
                     }
 
                     p.userData.rotationSpeed = 0;
-                    const roll = Math.random() * 102.7;
+                    const roll = Math.random() * 122.7;
                     if (roll < 0.1) {
                         // 0.1% chance: Unlock Hidden Pigeon!
                         if (typeof game !== 'undefined' && typeof game.unlockHiddenPigeon === 'function') {
@@ -256,9 +259,12 @@ const engine = {
                             ui.triggerScaryJumpscare();
                         }
                     } else if (roll < 27.7) {
+                        // 20% chance: Dancing, Pooping & Exploding Niels!
+                        _this.spawnDancingNiels(p, clientX, clientY);
+                    } else if (roll < 47.7) {
                         // 20% chance: Pigeon poops!
                         _this.spawnPigeonPoop(p, clientX, clientY);
-                    } else if (roll < 52.7) {
+                    } else if (roll < 72.7) {
                         // 25% chance: Jumpscare with this pigeon's face
                         if (typeof ui !== 'undefined' && typeof ui.triggerPigeonJumpscare === 'function') {
                             ui.triggerPigeonJumpscare(p.userData.type || 'base');
@@ -1174,13 +1180,15 @@ const engine = {
         }
     },
 
-    spawnCritShockwave: function () {
-        if (!this.scene || !this.mineBlock) return;
+    spawnCritShockwave: function (posX, posZ, colorHex) {
+        if (!this.scene) return;
         const mineData = MINES[GAME_STATE.currentMine || 0] || MINES[0];
+        const sx = (typeof posX === 'number') ? posX : (this.mineBlock ? this.mineBlock.position.x : 0);
+        const sz = (typeof posZ === 'number') ? posZ : (this.mineBlock ? this.mineBlock.position.z : -2.5);
 
         const ringGeo = new THREE.RingGeometry(0.95, 1.35, 36);
         const ringMat = new THREE.MeshBasicMaterial({
-            color: mineData.crystalColor,
+            color: (colorHex !== undefined) ? colorHex : mineData.crystalColor,
             side: THREE.DoubleSide,
             transparent: true,
             opacity: 0.92,
@@ -1190,7 +1198,7 @@ const engine = {
 
         const ring = new THREE.Mesh(ringGeo, ringMat);
         ring.rotation.x = -Math.PI / 2;
-        ring.position.set(this.mineBlock.position.x, 0.35, this.mineBlock.position.z);
+        ring.position.set(sx, 0.35, sz);
         ring.userData = {
             life: 0.55,
             maxLife: 0.55,
@@ -1815,7 +1823,136 @@ const engine = {
             }
         }
 
-        // Dynamic sky & fog color blending + Pitch-Black Scary Fog World Transformation
+        // Active Dancing, Pooping & Exploding Niels animation loop
+        if (this.activeNiels && this.activeNiels.length > 0) {
+            for (let i = this.activeNiels.length - 1; i >= 0; i--) {
+                const entry = this.activeNiels[i];
+                const mesh = entry.mesh;
+                if (!mesh) {
+                    this.activeNiels.splice(i, 1);
+                    continue;
+                }
+
+                entry.timer += delta;
+                const t = entry.timer;
+                const ud = mesh.userData || {};
+
+                if (t < 2.3) {
+                    // 0s - 2.3s: Wild hilarious dancing!
+                    mesh.position.x = entry.baseX + Math.sin(t * 9) * 0.16;
+                    mesh.position.y = Math.abs(Math.sin(t * 10)) * 0.45;
+                    mesh.position.z = entry.baseZ;
+                    mesh.rotation.z = Math.sin(t * 14) * 0.24;
+                    mesh.rotation.y = entry.baseRotY + Math.sin(t * 7) * 0.32;
+
+                    if (ud.armL) {
+                        ud.armL.rotation.z = 1.65 + Math.sin(t * 18) * 1.05;
+                        ud.armL.rotation.x = Math.cos(t * 15) * 0.85;
+                    }
+                    if (ud.armR) {
+                        ud.armR.rotation.z = -1.65 - Math.cos(t * 18) * 1.05;
+                        ud.armR.rotation.x = Math.sin(t * 15) * 0.85;
+                    }
+                    if (ud.legL) {
+                        ud.legL.rotation.x = Math.sin(t * 16) * 0.72;
+                        ud.legL.rotation.z = Math.abs(Math.cos(t * 8)) * 0.22;
+                    }
+                    if (ud.legR) {
+                        ud.legR.rotation.x = -Math.sin(t * 16) * 0.72;
+                        ud.legR.rotation.z = -Math.abs(Math.sin(t * 8)) * 0.22;
+                    }
+                    if (ud.head) {
+                        ud.head.rotation.z = Math.sin(t * 16) * 0.28;
+                        ud.head.rotation.x = Math.sin(t * 20) * 0.18;
+                    }
+                } else {
+                    // At t >= 2.3s (once): Niels poops mid-dance!
+                    if (!entry.pooped) {
+                        entry.pooped = true;
+                        this.spawnPigeonPoop(mesh, entry.clientX, entry.clientY);
+                    }
+
+                    if (t < 3.0) {
+                        // 2.3s - 3.0s: Swells up from 1.0 to 1.55 while shaking violently!
+                        const swellProg = Math.min(1, (t - 2.3) / 0.7);
+                        const s = 1.0 + swellProg * 0.55;
+                        mesh.scale.setScalar(s);
+
+                        const shakeAmp = 0.06 + swellProg * 0.18;
+                        mesh.position.x = entry.baseX + (Math.random() - 0.5) * shakeAmp * 2;
+                        mesh.position.y = Math.abs(Math.sin(t * 28)) * 0.14;
+                        mesh.position.z = entry.baseZ + (Math.random() - 0.5) * shakeAmp * 2;
+                        mesh.rotation.z = (Math.random() - 0.5) * 0.36;
+
+                        if (ud.armL) ud.armL.rotation.z = 2.4 + Math.sin(t * 40) * 0.45;
+                        if (ud.armR) ud.armR.rotation.z = -2.4 - Math.sin(t * 40) * 0.45;
+                        if (ud.head) ud.head.rotation.z = Math.sin(t * 45) * 0.35;
+                    } else {
+                        // At t >= 3.0s: KABOOM!! Huge 3D fireball explosion!
+                        const ex = mesh.position.x;
+                        const ey = mesh.position.y + 1.1;
+                        const ez = mesh.position.z;
+
+                        const fireColors = [0xfff3a0, 0xffae00, 0xff5500, 0xdc2626, 0x262626];
+                        for (let k = 0; k < 30; k++) {
+                            const isSmoke = (k >= 22);
+                            const col = fireColors[isSmoke ? 4 : (k % 4)];
+                            const pMat = new THREE.MeshBasicMaterial({
+                                color: col,
+                                transparent: true,
+                                opacity: isSmoke ? 0.82 : 0.96,
+                                blending: isSmoke ? THREE.NormalBlending : THREE.AdditiveBlending,
+                                depthWrite: false
+                            });
+                            const geo = (k % 3 === 0) ? this._sharedEmberGeo : this._sharedFlameGeo;
+                            const p = new THREE.Mesh(geo, pMat);
+                            p.position.set(
+                                ex + (Math.random() - 0.5) * 0.6,
+                                ey + (Math.random() - 0.5) * 0.6,
+                                ez + (Math.random() - 0.5) * 0.6
+                            );
+                            const theta = Math.random() * Math.PI * 2;
+                            const phi = Math.random() * Math.PI;
+                            const spd = (isSmoke ? 2.5 : 4.5) + Math.random() * 6.5;
+                            const vel = new THREE.Vector3(
+                                Math.sin(phi) * Math.cos(theta) * spd,
+                                Math.abs(Math.cos(phi)) * spd + 1.8,
+                                Math.sin(phi) * Math.sin(theta) * spd
+                            );
+                            const maxLife = 0.65 + Math.random() * 0.55;
+                            p.scale.setScalar(isSmoke ? (1.1 + Math.random() * 0.9) : (0.9 + Math.random() * 1.1));
+                            p.userData = {
+                                velocity: vel,
+                                life: maxLife,
+                                maxLife: maxLife,
+                                isFireBreath: !isSmoke,
+                                isFireP: isSmoke,
+                                isEmber: (k % 3 === 0),
+                                sharedGeo: true
+                            };
+                            this.scene.add(p);
+                            this.particles.push(p);
+                        }
+
+                        this.spawnCritShockwave(ex, ez, 0xff5500);
+
+                        if (typeof sfx !== 'undefined' && sfx && typeof sfx.playExplosion === 'function') {
+                            sfx.playExplosion();
+                        }
+                        this.shakeIntensity = 1.6;
+                        if (typeof ui !== 'undefined' && typeof ui.showFloatingText === 'function') {
+                            ui.showFloatingText(entry.clientX, entry.clientY - 30, '💥 NIELS EXPLODED! 💥', true, false);
+                        }
+
+                        this.scene.remove(mesh);
+                        this.disposeHierarchy(mesh);
+                        this.activeNiels.splice(i, 1);
+                    }
+                }
+            }
+        }
+
+        // Dynamic sky & fog color blending + Smoky Dark Horror Fog World Transformation
         const targetMine = MINES[GAME_STATE.currentMine || 0] || MINES[0];
         if (this.scene && this.scene.background) {
             const cycle = (Math.sin(time * 0.06) + 1) * 0.5;
@@ -1828,7 +1965,7 @@ const engine = {
             }
             if (this.scene.fog) {
                 this.scene.fog.color.copy(this.scene.background);
-                this.scene.fog.density = this._normalFogDensity + (0.135 - this._normalFogDensity) * this.darkWorldBlend;
+                this.scene.fog.density = this._normalFogDensity + (0.042 - this._normalFogDensity) * this.darkWorldBlend;
             }
         }
 
@@ -1997,6 +2134,42 @@ const engine = {
                 // Ignore transient render errors
             }
         }
+    },
+
+    spawnDancingNiels: function (pg, clientX, clientY) {
+        if (!this.scene || !pg) return;
+        if (typeof pigeonBuilder === 'undefined' || typeof pigeonBuilder.createDancingNiels !== 'function') return;
+
+        const mesh = pigeonBuilder.createDancingNiels();
+
+        // Spawn right next to the clicked pigeon (slight lateral offset so they don't clip), facing the camera
+        const sideDir = (Math.random() > 0.5) ? 1 : -1;
+        const posX = pg.position.x + sideDir * 1.15;
+        const posZ = pg.position.z + 0.35;
+        mesh.position.set(posX, 0, posZ);
+
+        let faceRotY = 0;
+        if (this.camera) {
+            faceRotY = Math.atan2(this.camera.position.x - posX, this.camera.position.z - posZ);
+        }
+        mesh.rotation.y = faceRotY;
+
+        this.scene.add(mesh);
+
+        if (typeof sfx !== 'undefined' && sfx && typeof sfx.playNielsDance === 'function') {
+            sfx.playNielsDance();
+        }
+
+        this.activeNiels.push({
+            mesh: mesh,
+            timer: 0,
+            pooped: false,
+            clientX: clientX,
+            clientY: clientY,
+            baseX: posX,
+            baseZ: posZ,
+            baseRotY: faceRotY
+        });
     },
 
     spawnPigeonPoop: function (pg, clientX, clientY) {
@@ -2170,8 +2343,8 @@ const engine = {
         const dirX = rawDir[0] / len;
         const dirZ = rawDir[1] / len;
 
-        // Starts far back in the black fog corners (~12.2 units) and creeps down to ~3.6 units near the 2-minute mark
-        const radius = 12.2 - progress * 8.6;
+        // Starts closer in the smoky dark fog corners (8.8 units — clearly visible!) and creeps down to 3.2 units over the 1-minute timer
+        const radius = 8.8 - progress * 5.6;
         const posX = dirX * radius;
         const posZ = -2.5 + dirZ * radius;
         this.darkFigure3D.position.set(posX, 0, posZ);

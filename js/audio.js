@@ -1961,5 +1961,229 @@ const sfx = {
             volume: 0.18,
             attack: 0.12
         });
+    },
+
+    playNielsDance() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const stepDur = 0.135; // ~111 BPM 16th / upbeat ~2.2s 16-step funky disco groove
+
+        // Bouncy disco octave-jumping funky bassline (C2/C3 -> Eb2/Eb3 -> F2/F3 -> G2/G3)
+        const bassNotes = [
+            65.41, 130.81, 65.41, 130.81,
+            77.78, 155.56, 77.78, 155.56,
+            87.31, 174.61, 87.31, 174.61,
+            98.00, 196.00, 116.54, 130.81
+        ];
+
+        // Cheerful goofy staccato synth disco lead melody
+        const leadNotes = [
+            523.25, 0, 622.25, 698.46,
+            783.99, 698.46, 622.25, 0,
+            698.46, 0, 783.99, 932.33,
+            1046.50, 932.33, 783.99, 1046.50
+        ];
+
+        for (let i = 0; i < 16; i++) {
+            const t = now + i * stepDur;
+
+            // Four-on-the-floor punchy disco kick
+            if (i % 4 === 0) {
+                this._tone(ctx, {
+                    startTime: t,
+                    duration: 0.12,
+                    type: 'sine',
+                    freq: 150,
+                    freqEnd: 46,
+                    volume: 0.28,
+                    attack: 0.002
+                });
+            }
+
+            // Crisp funky snare / handclap on beats 2 & 4
+            if (i === 4 || i === 12) {
+                this._noise(ctx, {
+                    startTime: t,
+                    duration: 0.095,
+                    filterType: 'bandpass',
+                    filterFreq: 1950,
+                    filterQ: 1.4,
+                    volume: 0.18,
+                    attack: 0.002
+                });
+                this._tone(ctx, {
+                    startTime: t,
+                    duration: 0.07,
+                    type: 'triangle',
+                    freq: 230,
+                    freqEnd: 115,
+                    volume: 0.14,
+                    attack: 0.002
+                });
+            }
+
+            // Sizzling off-beat disco hi-hat
+            if (i % 2 === 1) {
+                this._noise(ctx, {
+                    startTime: t,
+                    duration: 0.04,
+                    filterType: 'highpass',
+                    filterFreq: 6800,
+                    filterQ: 1.2,
+                    volume: 0.075,
+                    attack: 0.001
+                });
+            }
+
+            // Bouncy square + triangle funky synth bass
+            const bFreq = bassNotes[i];
+            if (bFreq > 0) {
+                this._tone(ctx, {
+                    startTime: t,
+                    duration: stepDur * 0.82,
+                    type: 'square',
+                    freq: bFreq,
+                    filterFreq: 950,
+                    filterFreqEnd: 280,
+                    filterQ: 3.2,
+                    volume: 0.11,
+                    attack: 0.004
+                });
+                this._tone(ctx, {
+                    startTime: t,
+                    duration: stepDur * 0.88,
+                    type: 'triangle',
+                    freq: bFreq,
+                    volume: 0.16,
+                    attack: 0.004
+                });
+            }
+
+            // Goofy staccato synth dance lead
+            const lFreq = leadNotes[i];
+            if (lFreq > 0) {
+                const isFinaleNote = (i === 15);
+                this._tone(ctx, {
+                    startTime: t,
+                    duration: isFinaleNote ? 0.24 : 0.085,
+                    type: 'square',
+                    freq: lFreq,
+                    freqEnd: isFinaleNote ? lFreq * 1.12 : lFreq * 1.02,
+                    filterFreq: 2600,
+                    filterQ: 2.0,
+                    volume: 0.10,
+                    attack: 0.003
+                });
+                this._tone(ctx, {
+                    startTime: t,
+                    duration: isFinaleNote ? 0.24 : 0.09,
+                    type: 'triangle',
+                    freq: lFreq * 2,
+                    volume: 0.045,
+                    attack: 0.003
+                });
+            }
+        }
+
+        // Cheeky comedic disco slide-whistle / boing flourish right at the end (~2.05s - 2.24s)
+        this._tone(ctx, {
+            startTime: now + 2.02,
+            duration: 0.20,
+            type: 'sine',
+            freq: 587.33,
+            freqEnd: 1174.66,
+            volume: 0.11,
+            attack: 0.008
+        });
+    },
+
+    playExplosion() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // 1. Massive punchy sub-bass drop (140Hz -> 24Hz, ~0.88s)
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.88,
+            type: 'sine',
+            freq: 140,
+            freqEnd: 24,
+            volume: 0.55,
+            attack: 0.003
+        });
+
+        // Secondary gritty low-end punch body
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.42,
+            type: 'sawtooth',
+            freq: 115,
+            freqEnd: 28,
+            filterFreq: 380,
+            filterFreqEnd: 75,
+            filterQ: 2.4,
+            volume: 0.28,
+            attack: 0.002
+        });
+
+        // Sharp initial shockwave crack
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.09,
+            filterType: 'highpass',
+            filterFreq: 950,
+            filterQ: 0.9,
+            volume: 0.42,
+            attack: 0.001
+        });
+
+        // 2. Massive filtered white-noise blast sweeping down (~0.9s)
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.90,
+            filterType: 'lowpass',
+            filterFreq: 3200,
+            filterFreqEnd: 130,
+            filterQ: 1.5,
+            volume: 0.44,
+            attack: 0.004
+        });
+
+        // Mid-range fiery boom roar
+        this._noise(ctx, {
+            startTime: now + 0.02,
+            duration: 0.72,
+            filterType: 'bandpass',
+            filterFreq: 680,
+            filterFreqEnd: 140,
+            filterQ: 1.2,
+            volume: 0.26,
+            attack: 0.01
+        });
+
+        // 3. Crunchy debris crackle decay pops across 0.12s -> 0.85s
+        const crackles = [
+            { dt: 0.11, f: 2200, d: 0.055, v: 0.20 },
+            { dt: 0.21, f: 1650, d: 0.065, v: 0.18 },
+            { dt: 0.34, f: 2600, d: 0.05,  v: 0.14 },
+            { dt: 0.47, f: 1350, d: 0.07,  v: 0.12 },
+            { dt: 0.61, f: 1900, d: 0.055, v: 0.09 },
+            { dt: 0.74, f: 1100, d: 0.08,  v: 0.07 }
+        ];
+        for (let i = 0; i < crackles.length; i++) {
+            const c = crackles[i];
+            this._noise(ctx, {
+                startTime: now + c.dt,
+                duration: c.d,
+                filterType: 'bandpass',
+                filterFreq: c.f,
+                filterFreqEnd: c.f * 0.45,
+                filterQ: 2.8,
+                volume: c.v,
+                attack: 0.002
+            });
+        }
     }
 };

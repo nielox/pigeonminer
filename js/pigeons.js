@@ -801,47 +801,61 @@ const pigeonBuilder = {
     },
 
     // Truly realistic, uncanny tall gaunt humanoid shadow figure (~3.9 units tall, grounded at y = 0)
-    // Emerges from the pitch-black fog corners with a sculpted gaunt skull, spindly 5-fingered hands,
-    // and two tiny deeply-recessed pale-bone eye glints staring from hollow darkness
+    // Emerges from the smoky dark fog corners with a sculpted gaunt skull, spindly 5-fingered hands,
+    // wide glaring eerie white sclera + glowing crimson irises + pinprick pupils, and a gaping screaming mouth
     createDarkFigure3D: function() {
         const group = new THREE.Group();
 
         const matVoid = new THREE.MeshStandardMaterial({
-            color: 0x050306,
-            emissive: 0x3b0408,
-            emissiveIntensity: 0.55,
-            roughness: 0.90,
-            metalness: 0.08
+            color: 0x111118,
+            emissive: 0x550810,
+            emissiveIntensity: 0.65,
+            roughness: 0.86,
+            metalness: 0.10
         });
         const matBoneShadow = new THREE.MeshStandardMaterial({
-            color: 0x0e070a,
-            emissive: 0x3b0408,
+            color: 0x2a181c,
+            emissive: 0x6b0f1a,
             emissiveIntensity: 0.55,
-            roughness: 0.86,
-            metalness: 0.12
+            roughness: 0.80,
+            metalness: 0.14
         });
         const matShroud = new THREE.MeshStandardMaterial({
-            color: 0x040305,
-            emissive: 0x2a0306,
-            emissiveIntensity: 0.40,
+            color: 0x08070c,
+            emissive: 0x3b050b,
+            emissiveIntensity: 0.45,
             roughness: 0.94,
             metalness: 0.04,
             side: THREE.DoubleSide
         });
         const matSocket = new THREE.MeshBasicMaterial({ color: 0x000000 });
+        const matSclera = new THREE.MeshStandardMaterial({
+            color: 0xfef2f2,
+            emissive: 0xffdcdc,
+            emissiveIntensity: 0.72,
+            roughness: 0.18,
+            metalness: 0.02
+        });
         const matEyeGlint = new THREE.MeshStandardMaterial({
-            color: 0xffd6d6,
-            emissive: 0xff2222,
-            emissiveIntensity: 1.8,
-            roughness: 0.12,
+            color: 0xff1e2d,
+            emissive: 0xff0818,
+            emissiveIntensity: 2.2,
+            roughness: 0.08,
             metalness: 0.05
         });
+        const matPupil = new THREE.MeshBasicMaterial({ color: 0x000000 });
 
-        // Terrifying crimson-red glow illuminating its gaunt skull, hollow cheekbones, bony fingers & shroud through the black fog
-        const redGlowLight = new THREE.PointLight(0xdc2626, 3.2, 9.0);
-        redGlowLight.position.set(0, 2.85, 0.95);
+        // Bright crimson-red PointLight right in front of its face so its staring eyes & screaming skull glow clearly through the fog
+        const redGlowLight = new THREE.PointLight(0xff1e2d, 5.2, 14);
+        redGlowLight.position.set(0, 2.9, 1.1);
         group.add(redGlowLight);
         group.userData.redGlowLight = redGlowLight;
+
+        // Subtle second red rim light behind its shoulders to outline its towering silhouette
+        const redRimLight = new THREE.PointLight(0xdc1428, 2.6, 10);
+        redRimLight.position.set(0, 3.05, -0.85);
+        group.add(redRimLight);
+        group.userData.redRimLight = redRimLight;
 
         // --- 1. Trailing tattered layered cloak/shroud skirt widening at the ground (y = 0 to ~2.12) ---
         const innerCore = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.54, 2.02, 16), matVoid);
@@ -1064,24 +1078,31 @@ const pigeonBuilder = {
         noseBridge.rotation.x = 0.18;
         headGroup.add(noseBridge);
 
-        // Narrow gaunt shadowy jaw & sunken mouth recess
-        const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.048, 0.21, 10), matVoid);
-        jaw.scale.set(0.92, 1.0, 0.86);
-        jaw.position.set(0, -0.135, 0.075);
+        // Narrow gaunt shadowy jaw stretched wide around a terrifying gaping screaming mouth cavity
+        const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.056, 0.27, 12), matVoid);
+        jaw.scale.set(0.96, 1.0, 0.88);
+        jaw.position.set(0, -0.155, 0.075);
         jaw.castShadow = true;
         headGroup.add(jaw);
 
-        const chinRidge = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), matBoneShadow);
+        const chinRidge = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), matBoneShadow);
         chinRidge.scale.set(0.95, 0.72, 0.88);
-        chinRidge.position.set(0, -0.235, 0.095);
+        chinRidge.position.set(0, -0.275, 0.098);
         headGroup.add(chinRidge);
 
-        const mouthHollow = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), matSocket);
-        mouthHollow.scale.set(1.15, 0.72, 0.45);
-        mouthHollow.position.set(0, -0.145, 0.142);
+        // Pale gaunt bony rim framing the stretched screaming mouth
+        const mouthRim = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 8, 18), matBoneShadow);
+        mouthRim.scale.set(0.84, 1.48, 0.65);
+        mouthRim.position.set(0, -0.145, 0.144);
+        headGroup.add(mouthRim);
+
+        // Dark gaping screaming mouth cavity
+        const mouthHollow = new THREE.Mesh(new THREE.SphereGeometry(0.064, 14, 12), matSocket);
+        mouthHollow.scale.set(0.82, 1.48, 0.55);
+        mouthHollow.position.set(0, -0.145, 0.146);
         headGroup.add(mouthHollow);
 
-        // --- 6. REALISTIC SCARY EYES: Deeply recessed pitch-black sockets + tiny dim pale-bone pinpoint glints ---
+        // --- 6. TERRIFYING GLARING EYES: Deep hollow sockets + wide eerie pale-white sclera + glowing crimson irises + tiny pinprick black pupils ---
         const eyeGroup = new THREE.Group();
         eyeGroup.position.set(0, 0.055, 0.142);
         headGroup.add(eyeGroup);
@@ -1089,21 +1110,208 @@ const pigeonBuilder = {
         const eyeGlints = [];
         for (let s = -1; s <= 1; s += 2) {
             // Deeply recessed pitch-black hollow eye socket carved under the brow ridge
-            const socket = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), matSocket);
-            socket.scale.set(1.12, 0.84, 0.52);
-            socket.position.set(s * 0.066, 0, -0.008);
+            const socket = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 14), matSocket);
+            socket.scale.set(1.16, 0.94, 0.52);
+            socket.position.set(s * 0.068, 0, -0.008);
             eyeGroup.add(socket);
 
-            // Tiny unsettling dim pale-bone pinpoint glint staring from pure darkness
-            const glint = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 12), matEyeGlint);
-            glint.position.set(s * 0.066, 0.002, 0.012);
-            eyeGroup.add(glint);
-            eyeGlints.push(glint);
+            // Wide, glaring, eerie pale-white sclera bulging from the hollow socket
+            const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 14), matSclera);
+            sclera.scale.set(1.08, 0.96, 0.68);
+            sclera.position.set(s * 0.068, 0.002, 0.012);
+            eyeGroup.add(sclera);
+
+            // Glowing crimson-red staring iris
+            const iris = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 14), matEyeGlint);
+            iris.scale.set(1.0, 1.0, 0.65);
+            iris.position.set(s * 0.068, 0.002, 0.032);
+            eyeGroup.add(iris);
+            eyeGlints.push(iris);
+
+            // Tiny pinprick pitch-black pupil dead-center for an unhinged stare
+            const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 10), matPupil);
+            pupil.position.set(s * 0.068, 0.002, 0.044);
+            eyeGroup.add(pupil);
         }
 
         group.userData.head = headGroup;
         group.userData.scaryEye = eyeGroup;
         group.userData.eyeGlints = eyeGlints;
+
+        return group;
+    },
+
+    // Hilarious 3D dancing character (~2.2 units tall, grounded at y = 0)
+    // Features Niels portrait face, floating 'Niels van valen' 3D nametag sprite,
+    // colorful retro shirt, jeans hips, and articulated arms/legs/head for wild dancing!
+    createDancingNiels: function() {
+        const group = new THREE.Group();
+
+        // Materials
+        const matSkin = new THREE.MeshStandardMaterial({ color: 0xf4c7a1, roughness: 0.65, metalness: 0.02 });
+        const matHeadBack = new THREE.MeshStandardMaterial({ color: 0x1e1b24, roughness: 0.72, metalness: 0.08 });
+        const matShirt = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.55, metalness: 0.05 });
+        const matStripePink = new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.50, metalness: 0.05 });
+        const matStripeYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.48, metalness: 0.08 });
+        const matJeans = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.82, metalness: 0.04 });
+        const matBelt = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.45, metalness: 0.2 });
+        const matBuckle = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.75 });
+        const matShoe = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.52, metalness: 0.08 });
+        const matSole = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.75 });
+
+        // --- 1. Jeans hips & belt (y = 0.78 to 0.96) ---
+        const hips = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.22, 0.30), matJeans);
+        hips.position.set(0, 0.86, 0);
+        hips.castShadow = true;
+        group.add(hips);
+
+        const belt = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 0.32), matBelt);
+        belt.position.set(0, 0.96, 0);
+        group.add(belt);
+
+        const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.075, 0.04), matBuckle);
+        buckle.position.set(0, 0.96, 0.165);
+        group.add(buckle);
+
+        // --- 2. Colorful retro shirt torso (y = 0.98 to 1.54) ---
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.56, 0.32), matShirt);
+        torso.position.set(0, 1.26, 0);
+        torso.castShadow = true;
+        group.add(torso);
+
+        // Retro horizontal neon stripes across the shirt
+        const stripe1 = new THREE.Mesh(new THREE.BoxGeometry(0.555, 0.09, 0.335), matStripePink);
+        stripe1.position.set(0, 1.34, 0);
+        group.add(stripe1);
+
+        const stripe2 = new THREE.Mesh(new THREE.BoxGeometry(0.555, 0.08, 0.335), matStripeYellow);
+        stripe2.position.set(0, 1.18, 0);
+        group.add(stripe2);
+
+        // Retro popped collar
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.08, 12), matStripeYellow);
+        collar.position.set(0, 1.56, 0);
+        group.add(collar);
+
+        // Short neck
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.10, 0.14, 12), matSkin);
+        neck.position.set(0, 1.62, 0);
+        group.add(neck);
+
+        // --- 3. Articulated Left & Right Legs (grounded cleanly at y = 0) ---
+        const buildLeg = function(sideX) {
+            const legPivot = new THREE.Group();
+            legPivot.position.set(sideX * 0.14, 0.78, 0);
+
+            const pant = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.082, 0.64, 12), matJeans);
+            pant.position.set(0, -0.32, 0);
+            pant.castShadow = true;
+            legPivot.add(pant);
+
+            const shoeUpper = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.11, 0.28), matShoe);
+            shoeUpper.position.set(0, -0.695, 0.055);
+            shoeUpper.castShadow = true;
+            legPivot.add(shoeUpper);
+
+            const shoeSole = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.04, 0.30), matSole);
+            shoeSole.position.set(0, -0.76, 0.055);
+            legPivot.add(shoeSole);
+
+            return legPivot;
+        };
+
+        const legL = buildLeg(1);
+        const legR = buildLeg(-1);
+        group.add(legL, legR);
+
+        // --- 4. Articulated Left & Right Arms (pivoted at shoulders) ---
+        const buildArm = function(sideX) {
+            const armPivot = new THREE.Group();
+            armPivot.position.set(sideX * 0.35, 1.46, 0);
+
+            const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.078, 0.22, 12), matStripePink);
+            sleeve.position.set(0, -0.10, 0);
+            sleeve.castShadow = true;
+            armPivot.add(sleeve);
+
+            const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.054, 0.38, 12), matSkin);
+            forearm.position.set(0, -0.38, 0);
+            forearm.castShadow = true;
+            armPivot.add(forearm);
+
+            const hand = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), matSkin);
+            hand.scale.set(0.95, 1.15, 0.85);
+            hand.position.set(0, -0.59, 0);
+            armPivot.add(hand);
+
+            return armPivot;
+        };
+
+        const armL = buildArm(1);
+        const armR = buildArm(-1);
+        group.add(armL, armR);
+
+        // --- 5. Crisp 3D Head featuring assets/hello-niels-creature.png (top ~2.20 units) ---
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.92, 0);
+        group.add(headGroup);
+
+        // Dark rounded head backing so the portrait looks clean & 3D from every angle
+        const headBacking = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.32), matHeadBack);
+        headBacking.castShadow = true;
+        headGroup.add(headBacking);
+
+        const headCrown = new THREE.Mesh(new THREE.SphereGeometry(0.29, 18, 14), matHeadBack);
+        headCrown.scale.set(1.04, 1.04, 0.66);
+        headCrown.position.set(0, 0, -0.02);
+        headGroup.add(headCrown);
+
+        // Bright front-facing portrait plane using MeshBasicMaterial so Niels's face is always vivid & clear
+        const nielsTex = new THREE.TextureLoader().load('assets/hello-niels-creature.png');
+        const faceMat = new THREE.MeshBasicMaterial({ map: nielsTex });
+        const facePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.52), faceMat);
+        facePlane.position.set(0, 0, 0.168);
+        headGroup.add(facePlane);
+
+        // --- 6. Floating 3D Nametag Sprite directly above his head (y = 2.55) ---
+        const tagCanvas = document.createElement('canvas');
+        tagCanvas.width = 512;
+        tagCanvas.height = 128;
+        const ctx = tagCanvas.getContext('2d');
+        ctx.clearRect(0, 0, 512, 128);
+        ctx.font = 'bold 54px "Segoe UI", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Subtle cyan-white glow + crisp black outline + bold white fill
+        ctx.save();
+        ctx.shadowColor = 'rgba(56, 189, 248, 0.9)';
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = '#000000';
+        ctx.lineJoin = 'round';
+        ctx.strokeText('Niels van valen', 256, 66);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('Niels van valen', 256, 66);
+        ctx.restore();
+
+        const tagTex = new THREE.CanvasTexture(tagCanvas);
+        const tagMat = new THREE.SpriteMaterial({
+            map: tagTex,
+            transparent: true,
+            depthWrite: false
+        });
+        const nameSprite = new THREE.Sprite(tagMat);
+        nameSprite.position.set(0, 2.55, 0);
+        nameSprite.scale.set(2.35, 0.59, 1);
+        group.add(nameSprite);
+
+        group.userData.head = headGroup;
+        group.userData.armL = armL;
+        group.userData.armR = armR;
+        group.userData.legL = legL;
+        group.userData.legR = legR;
+        group.userData.nameSprite = nameSprite;
 
         return group;
     },
