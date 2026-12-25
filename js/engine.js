@@ -38,14 +38,16 @@ const engine = {
     _lastFireSfxTime: 0,
     _lastShadowSfxTime: 0,
 
-    // 3D Scary Black Figure & Red/Dark World state
+    // 3D Scary Black Figure & Pitch-Black Fog World state
     darkFigure3D: null,
     darkFigureActive: false,
+    darkFigureStartTime: 0,
     darkFigureEndTime: 0,
     darkFigureNextTeleport: 0,
     darkFigureCornerIdx: -1,
     darkWorldBlend: 0,
     _wasDarkBlended: false,
+    _normalFogDensity: 0.018,
 
     // Interactive orbit camera state
     cameraAngle: 0,
@@ -67,11 +69,11 @@ const engine = {
     _tmpColorA: new THREE.Color(),
     _tmpColorB: new THREE.Color(),
     _tmpColorC: new THREE.Color(),
-    _horrorBgColor: new THREE.Color(0x180204),
-    _horrorDirColor: new THREE.Color(0xdc143c),
-    _horrorHemiSkyColor: new THREE.Color(0x450a0a),
-    _horrorHemiGroundColor: new THREE.Color(0x090102),
-    _horrorCrystalColor: new THREE.Color(0xef4444),
+    _horrorBgColor: new THREE.Color(0x020204),
+    _horrorDirColor: new THREE.Color(0x333a4a),
+    _horrorHemiSkyColor: new THREE.Color(0x0b0c12),
+    _horrorHemiGroundColor: new THREE.Color(0x020204),
+    _horrorCrystalColor: new THREE.Color(0x475569),
     _fireColorYellow: new THREE.Color(0xfff3a0),
     _fireColorOrange: new THREE.Color(0xff7b00),
     _fireColorRed: new THREE.Color(0xdc2626),
@@ -117,7 +119,7 @@ const engine = {
             this.preloadIcons(function () {
                 engine.scene = new THREE.Scene();
                 engine.scene.background = new THREE.Color(0x0f172a);
-                engine.scene.fog = new THREE.FogExp2(0x0f172a, 0.018);
+                engine.scene.fog = new THREE.FogExp2(0x0f172a, engine._normalFogDensity);
 
                 engine.camera = new THREE.PerspectiveCamera(56, w / h, 0.1, 120);
                 engine.camera.position.set(0, engine.cameraHeight, engine.cameraRadius);
@@ -1622,7 +1624,7 @@ const engine = {
             }
         }
 
-        // 3D Scary Black Figure update & Red/Dark World Transformation blend
+        // 3D Scary Black Figure update & Pitch-Black Fog World Transformation blend
         const targetDarkBlend = this.darkFigureActive ? 1 : 0;
         this.darkWorldBlend += (targetDarkBlend - this.darkWorldBlend) * Math.min(1, delta * 2.4);
         if (!this.darkFigureActive && this.darkWorldBlend < 0.002) {
@@ -1631,46 +1633,63 @@ const engine = {
 
         if (this.darkFigureActive) {
             if (now >= this.darkFigureEndTime) {
-                this.stopDarkFigure3D();
+                this.stopDarkFigure3D(true);
             } else {
                 if (now >= this.darkFigureNextTeleport) {
-                    this.teleportDarkFigure3D();
+                    this.teleportDarkFigure3D(false);
                 }
                 if (this.darkFigure3D && this.camera) {
                     const dx = this.camera.position.x - this.darkFigure3D.position.x;
                     const dz = this.camera.position.z - this.darkFigure3D.position.z;
-                    this.darkFigure3D.rotation.y = Math.atan2(dx, dz);
-                    this.darkFigure3D.position.y = Math.sin(time * 2.1) * 0.08;
+                    const dist = Math.hypot(dx, dz);
 
-                    if (this.darkFigure3D.userData && this.darkFigure3D.userData.scaryEye) {
-                        const eye = this.darkFigure3D.userData.scaryEye;
-                        const eyePulse = 1.0 + Math.sin(time * 7.5) * 0.14;
-                        eye.scale.setScalar(eyePulse);
-                        if (eye.material && eye.material.emissiveIntensity !== undefined) {
-                            eye.material.emissiveIntensity = 1.15 + Math.sin(time * 5.5) * 0.45;
+                    // Subtle slow creeping drift toward the camera/arena center even between teleports
+                    if (dist > 2.6) {
+                        const creepStep = 0.12 * delta;
+                        this.darkFigure3D.position.x += (dx / dist) * creepStep;
+                        this.darkFigure3D.position.z += (dz / dist) * creepStep;
+                    }
+
+                    // Always staring directly at the camera
+                    this.darkFigure3D.rotation.y = Math.atan2(dx, dz);
+                    this.darkFigure3D.position.y = Math.sin(time * 1.4) * 0.03;
+
+                    // Subtle uncanny head tilt & pale-bone eye glint flicker
+                    if (this.darkFigure3D.userData) {
+                        if (this.darkFigure3D.userData.head) {
+                            this.darkFigure3D.userData.head.rotation.z = Math.sin(time * 0.9) * 0.055;
+                        }
+                        if (this.darkFigure3D.userData.eyeGlints) {
+                            const glints = this.darkFigure3D.userData.eyeGlints;
+                            const glintIntensity = 0.78 + Math.sin(time * 3.8) * 0.22;
+                            for (let g = 0; g < glints.length; g++) {
+                                if (glints[g] && glints[g].material) {
+                                    glints[g].material.emissiveIntensity = glintIntensity;
+                                }
+                            }
                         }
                     }
 
-                    // Occasional dark crimson/black shadow wisps around the figure
+                    // Occasional dark smoky void wisps rising silently around the figure
                     if (Math.random() < 0.24) {
-                        const wispColors = [0x090102, 0x260409, 0x7f1d1d, 0xdc2626];
+                        const wispColors = [0x020204, 0x09090d, 0x14141c, 0x1f222a];
                         const wMat = new THREE.MeshBasicMaterial({
                             color: wispColors[Math.floor(Math.random() * wispColors.length)],
                             transparent: true,
-                            opacity: 0.78,
+                            opacity: 0.72,
                             depthWrite: false
                         });
                         const wisp = new THREE.Mesh(this._sharedEmberGeo, wMat);
                         wisp.position.set(
-                            this.darkFigure3D.position.x + (Math.random() - 0.5) * 1.15,
-                            this.darkFigure3D.position.y + 0.35 + Math.random() * 2.1,
-                            this.darkFigure3D.position.z + (Math.random() - 0.5) * 1.15
+                            this.darkFigure3D.position.x + (Math.random() - 0.5) * 1.1,
+                            this.darkFigure3D.position.y + 0.3 + Math.random() * 2.4,
+                            this.darkFigure3D.position.z + (Math.random() - 0.5) * 1.1
                         );
-                        wisp.scale.setScalar(0.9 + Math.random() * 1.1);
+                        wisp.scale.setScalar(0.95 + Math.random() * 1.15);
                         wisp.userData = {
-                            velocity: new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.85 + Math.random() * 1.1, (Math.random() - 0.5) * 0.5),
-                            life: 0.85,
-                            maxLife: 0.85,
+                            velocity: new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.7 + Math.random() * 0.9, (Math.random() - 0.5) * 0.4),
+                            life: 0.9,
+                            maxLife: 0.9,
                             isFireP: true,
                             sharedGeo: true
                         };
@@ -1681,7 +1700,7 @@ const engine = {
             }
         }
 
-        // Dynamic sky & fog color blending + Red & Dark World Transformation
+        // Dynamic sky & fog color blending + Pitch-Black Scary Fog World Transformation
         const targetMine = MINES[GAME_STATE.currentMine || 0] || MINES[0];
         if (this.scene && this.scene.background) {
             const cycle = (Math.sin(time * 0.06) + 1) * 0.5;
@@ -1694,6 +1713,7 @@ const engine = {
             }
             if (this.scene.fog) {
                 this.scene.fog.color.copy(this.scene.background);
+                this.scene.fog.density = this._normalFogDensity + (0.135 - this._normalFogDensity) * this.darkWorldBlend;
             }
         }
 
@@ -1703,20 +1723,31 @@ const engine = {
             if (this.dirLight) {
                 this._tmpColorC.setHex(targetMine.lightOffset || 0xffffff);
                 this.dirLight.color.lerpColors(this._tmpColorC, this._horrorDirColor, b);
-                this.dirLight.intensity = 1.35 - 0.45 * b;
+                this.dirLight.intensity = 1.35 + (0.38 - 1.35) * b;
             }
             if (this.hemiLight) {
                 this._tmpColorC.setHex(targetMine.skyBottom || 0x60a5fa);
                 this.hemiLight.color.lerpColors(this._tmpColorC, this._horrorHemiSkyColor, b);
                 this._tmpColorC.set(targetMine.groundBase || '#2d1c10');
                 this.hemiLight.groundColor.lerpColors(this._tmpColorC, this._horrorHemiGroundColor, b);
+                this.hemiLight.intensity = 0.78 + (0.25 - 0.78) * b;
             }
             if (this.crystalLight) {
                 this._tmpColorC.setHex(targetMine.crystalColor);
                 this.crystalLight.color.lerpColors(this._tmpColorC, this._horrorCrystalColor, b);
+                this.crystalLight.intensity = this.crystalLight.intensity + (0.6 - this.crystalLight.intensity) * b;
+            }
+            if (this.backLight) {
+                this.backLight.intensity = 0.65 + (0.12 - 0.65) * b;
+            }
+            if (this.ambientLight) {
+                this.ambientLight.intensity = 0.25 + (0.06 - 0.25) * b;
             }
         } else if (this._wasDarkBlended) {
             this._wasDarkBlended = false;
+            if (this.scene && this.scene.fog) {
+                this.scene.fog.density = this._normalFogDensity;
+            }
             if (this.dirLight) {
                 this.dirLight.color.setHex(targetMine.lightOffset || 0xffffff);
                 this.dirLight.intensity = 1.35;
@@ -1724,9 +1755,16 @@ const engine = {
             if (this.hemiLight) {
                 this.hemiLight.color.setHex(targetMine.skyBottom || 0x60a5fa);
                 this.hemiLight.groundColor.set(targetMine.groundBase || '#2d1c10');
+                this.hemiLight.intensity = 0.78;
             }
             if (this.crystalLight) {
                 this.crystalLight.color.setHex(targetMine.crystalColor);
+            }
+            if (this.backLight) {
+                this.backLight.intensity = 0.65;
+            }
+            if (this.ambientLight) {
+                this.ambientLight.intensity = 0.25;
             }
         }
 
@@ -1975,62 +2013,78 @@ const engine = {
         }
 
         this.darkFigureActive = true;
-        this.darkFigureEndTime = Date.now() + 120000; // 2 minutes
+        this.darkFigureStartTime = Date.now();
+        this.darkFigureEndTime = this.darkFigureStartTime + 120000; // 2 minutes
         this.darkFigure3D.visible = true;
-        this.teleportDarkFigure3D();
 
+        if (typeof sfx !== 'undefined' && sfx && typeof sfx.playDarkFigureAppear === 'function') {
+            sfx.playDarkFigureAppear();
+        }
         if (typeof sfx !== 'undefined' && sfx && typeof sfx.setMusicMood === 'function') {
             sfx.setMusicMood('horror');
         }
+
+        this.teleportDarkFigure3D(true);
+
         const vig = document.getElementById('horror-vignette');
         if (vig) vig.classList.add('active');
         this.shakeIntensity = 0.7;
     },
 
-    teleportDarkFigure3D: function () {
+    teleportDarkFigure3D: function (isInitial) {
         if (!this.darkFigure3D || !this.scene) return;
-        const corners = [
-            [-7.5, 0, -6.5],
-            [7.5, 0, -6.5],
-            [-8.5, 0, 1.5],
-            [8.5, 0, 1.5],
-            [-5.5, 0, -9.5],
-            [5.5, 0, -9.5]
+        const progress = Math.min(1, Math.max(0, (Date.now() - (this.darkFigureStartTime || Date.now())) / 120000));
+
+        const cornerDirs = [
+            [-0.85, -0.75],
+            [0.85, -0.75],
+            [-0.95, 0.15],
+            [0.95, 0.15],
+            [-0.55, -0.95],
+            [0.55, -0.95]
         ];
 
-        let idx = Math.floor(Math.random() * corners.length);
+        let idx = Math.floor(Math.random() * cornerDirs.length);
         if (idx === this.darkFigureCornerIdx) {
-            idx = (idx + 1 + Math.floor(Math.random() * (corners.length - 1))) % corners.length;
+            idx = (idx + 1 + Math.floor(Math.random() * (cornerDirs.length - 1))) % cornerDirs.length;
         }
         this.darkFigureCornerIdx = idx;
 
-        const pos = corners[idx];
-        this.darkFigure3D.position.set(pos[0], pos[1], pos[2]);
+        const rawDir = cornerDirs[idx];
+        const len = Math.hypot(rawDir[0], rawDir[1]) || 1;
+        const dirX = rawDir[0] / len;
+        const dirZ = rawDir[1] / len;
 
-        // Puff of dark-crimson/black shadow smoke particles
-        const smokeColors = [0x050102, 0x1a0307, 0x7f1d1d, 0xdc2626];
+        // Starts far back in the black fog corners (~12.2 units) and creeps down to ~3.6 units near the 2-minute mark
+        const radius = 12.2 - progress * 8.6;
+        const posX = dirX * radius;
+        const posZ = -2.5 + dirZ * radius;
+        this.darkFigure3D.position.set(posX, 0, posZ);
+
+        // Puff of dark smoky void particles at its position
+        const smokeColors = [0x020204, 0x09090d, 0x16161e, 0x242630];
         for (let i = 0; i < 16; i++) {
             const pMat = new THREE.MeshBasicMaterial({
                 color: smokeColors[i % smokeColors.length],
                 transparent: true,
-                opacity: 0.88,
+                opacity: 0.85,
                 depthWrite: false
             });
             const p = new THREE.Mesh(this._sharedFlameGeo, pMat);
             p.position.set(
-                pos[0] + (Math.random() - 0.5) * 1.2,
-                pos[1] + 0.4 + Math.random() * 1.9,
-                pos[2] + (Math.random() - 0.5) * 1.2
+                posX + (Math.random() - 0.5) * 1.25,
+                0.35 + Math.random() * 2.4,
+                posZ + (Math.random() - 0.5) * 1.25
             );
-            p.scale.setScalar(0.9 + Math.random() * 1.2);
+            p.scale.setScalar(0.95 + Math.random() * 1.25);
             p.userData = {
                 velocity: new THREE.Vector3(
-                    (Math.random() - 0.5) * 2.2,
-                    0.8 + Math.random() * 1.8,
-                    (Math.random() - 0.5) * 2.2
+                    (Math.random() - 0.5) * 1.8,
+                    0.7 + Math.random() * 1.5,
+                    (Math.random() - 0.5) * 1.8
                 ),
-                life: 0.85 + Math.random() * 0.35,
-                maxLife: 1.15,
+                life: 0.9 + Math.random() * 0.35,
+                maxLife: 1.25,
                 isFireP: true,
                 sharedGeo: true
             };
@@ -2038,13 +2092,13 @@ const engine = {
             this.particles.push(p);
         }
 
-        if (typeof sfx !== 'undefined' && sfx && typeof sfx.playDarkFigureTeleport === 'function') {
+        if (!isInitial && typeof sfx !== 'undefined' && sfx && typeof sfx.playDarkFigureTeleport === 'function') {
             sfx.playDarkFigureTeleport();
         }
-        this.darkFigureNextTeleport = Date.now() + (5000 + Math.random() * 6000);
+        this.darkFigureNextTeleport = Date.now() + (8500 - progress * 3500) + Math.random() * 3000;
     },
 
-    stopDarkFigure3D: function () {
+    stopDarkFigure3D: function (triggerFinaleJumpscare) {
         if (this.darkFigure3D) {
             this.darkFigure3D.visible = false;
         }
@@ -2053,6 +2107,11 @@ const engine = {
         if (vig) vig.classList.remove('active');
         if (typeof sfx !== 'undefined' && sfx && typeof sfx.setMusicMood === 'function') {
             sfx.setMusicMood('happy');
+        }
+        if (triggerFinaleJumpscare === true) {
+            if (typeof ui !== 'undefined' && typeof ui.triggerDarkFigureJumpscare === 'function') {
+                ui.triggerDarkFigureJumpscare();
+            }
         }
     },
 

@@ -4,6 +4,7 @@ const ui = {
     _flashTimer: null,
     _pigeonJumpscareTimer: null,
     _scaryJumpscareTimer: null,
+    _darkFigureJumpscareTimer: null,
     _sigeonWormTimer: null,
 
     formatNumber: function(num) {
@@ -258,6 +259,25 @@ const ui = {
     triggerDarkFigure: function() {
         if (typeof engine !== 'undefined' && typeof engine.startDarkFigure3D === 'function') {
             engine.startDarkFigure3D();
+        }
+    },
+
+    triggerDarkFigureJumpscare: function() {
+        const overlay = document.getElementById('jumpscare-dark-figure-overlay');
+        if (overlay) {
+            overlay.classList.remove('active');
+            void overlay.offsetWidth;
+            overlay.classList.add('active');
+            if (this._darkFigureJumpscareTimer) clearTimeout(this._darkFigureJumpscareTimer);
+            this._darkFigureJumpscareTimer = setTimeout(function() {
+                overlay.classList.remove('active');
+            }, 1250);
+        }
+        if (typeof sfx !== 'undefined' && typeof sfx.playDarkFigureJumpscare === 'function') {
+            sfx.playDarkFigureJumpscare();
+        }
+        if (typeof engine !== 'undefined') {
+            engine.shakeIntensity = Math.max(engine.shakeIntensity || 0, 2.2);
         }
     },
 

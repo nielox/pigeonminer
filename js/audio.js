@@ -313,68 +313,50 @@ const sfx = {
             this._startHorrorDrone();
         }
 
-        // Slow creepy heartbeat thump (lub-dub) every 4 steps (~1.84s)
+        // Slow dread heartbeat thump (lub-dub) every 4 steps (~1.84s)
         if (step % 4 === 0) {
             // Lub
             this._tone(ctx, {
                 startTime: now,
                 duration: 0.19,
                 type: 'sine',
-                freq: 68,
-                freqEnd: 32,
-                volume: 0.16,
+                freq: 66,
+                freqEnd: 30,
+                volume: 0.15,
                 attack: 0.012
             });
             // Dub
             this._tone(ctx, {
-                startTime: now + 0.21,
+                startTime: now + 0.22,
                 duration: 0.22,
                 type: 'sine',
-                freq: 58,
-                freqEnd: 28,
-                volume: 0.13,
+                freq: 56,
+                freqEnd: 26,
+                volume: 0.12,
                 attack: 0.012
             });
         }
 
-        // Occasional dissonant minor-second horror chime/scrape (F#4 + G4)
-        if (step % 9 === 5 || (step % 7 === 3 && Math.random() < 0.35)) {
-            const fs4 = 369.99;
-            const g4 = 392.00;
-            this._tone(ctx, {
-                startTime: now,
-                duration: 1.35,
-                type: 'sawtooth',
-                freq: fs4,
-                freqEnd: fs4 * 0.985,
-                filterFreq: 950,
-                filterFreqEnd: 320,
-                filterQ: 4.0,
-                volume: 0.032,
-                attack: 0.04
-            });
-            this._tone(ctx, {
-                startTime: now + 0.03,
-                duration: 1.4,
-                type: 'triangle',
-                freq: g4,
-                freqEnd: g4 * 1.01,
-                detune: 14,
-                filterFreq: 1200,
-                filterFreqEnd: 420,
-                volume: 0.036,
-                attack: 0.05
-            });
-            // Faint metallic scrape whisper
+        // Slow haunting old tubular bells tolling a dark minor/tritone funeral pattern
+        if (step % 2 === 0) {
+            const bellPattern = [110, 0, 0, 116.54, 0, 0, 98.0, 0, 103.83, 0, 0, 82.41];
+            const bellFreq = bellPattern[Math.floor(step / 2) % bellPattern.length];
+            if (bellFreq > 0) {
+                this.playTubularBell(bellFreq, 0.13, 4.6, { startTime: now });
+            }
+        }
+
+        // Cold eerie hollow fog-wind gust sweeping slowly underneath
+        if (step % 8 === 2) {
             this._noise(ctx, {
                 startTime: now,
-                duration: 0.45,
+                duration: 2.2,
                 filterType: 'bandpass',
-                filterFreq: 2100,
-                filterFreqEnd: 880,
-                filterQ: 5.5,
-                volume: 0.028,
-                attack: 0.06
+                filterFreq: 380,
+                filterFreqEnd: 210,
+                filterQ: 4.5,
+                volume: 0.045,
+                attack: 0.65
             });
         }
     },
@@ -1228,55 +1210,280 @@ const sfx = {
         }
     },
 
+    playTubularBell(baseFreq, volume, duration, opts) {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const o = opts || {};
+        const now = o.startTime !== undefined ? o.startTime : ctx.currentTime;
+        const freq = Math.max(30, baseFreq || 110);
+        const vol = volume !== undefined ? volume : 0.16;
+        const dur = duration !== undefined ? duration : 4.5;
+        const dest = o.destination || ctx.destination;
+
+        // Warm haunted iron/brass bell body filter
+        const bellBus = ctx.createGain();
+        bellBus.gain.setValueAtTime(vol, now);
+
+        const toneFilter = ctx.createBiquadFilter();
+        toneFilter.type = 'lowpass';
+        toneFilter.frequency.setValueAtTime(Math.min(5200, freq * 14), now);
+        toneFilter.frequency.exponentialRampToValueAtTime(Math.max(380, freq * 3.2), now + dur);
+        toneFilter.Q.setValueAtTime(0.9, now);
+
+        bellBus.connect(toneFilter);
+        toneFilter.connect(dest);
+
+        // Authentic inharmonic tubular bell partial ratios with eerie +0.5Hz / -0.7Hz shimmer
+        const ratios = [1.0, 2.0, 2.4, 3.0, 4.2, 5.4];
+        const gains = [1.0, 0.62, 0.46, 0.34, 0.22, 0.14];
+        const decays = [1.0, 0.88, 0.76, 0.62, 0.46, 0.34];
+        const detunesHz = [0.5, -0.7, 0.5, -0.7, 0.5, -0.7];
+
+        for (let i = 0; i < ratios.length; i++) {
+            const pFreq = freq * ratios[i];
+            const pDur = Math.max(0.4, dur * decays[i]);
+            const pVol = gains[i] * 0.24;
+
+            // Main partial oscillator
+            const oscA = ctx.createOscillator();
+            const gA = ctx.createGain();
+            oscA.type = i === 0 ? 'sine' : (i === 1 ? 'triangle' : 'sine');
+            oscA.frequency.setValueAtTime(pFreq, now);
+            gA.gain.setValueAtTime(0.0001, now);
+            gA.gain.linearRampToValueAtTime(pVol, now + 0.006);
+            gA.gain.exponentialRampToValueAtTime(0.0001, now + pDur);
+            oscA.connect(gA);
+            gA.connect(bellBus);
+            oscA.start(now);
+            oscA.stop(now + pDur + 0.04);
+
+            // Eerie slightly detuned shimmer twin (+0.5Hz / -0.7Hz)
+            const oscB = ctx.createOscillator();
+            const gB = ctx.createGain();
+            oscB.type = 'sine';
+            oscB.frequency.setValueAtTime(Math.max(20, pFreq + detunesHz[i]), now);
+            gB.gain.setValueAtTime(0.0001, now);
+            gB.gain.linearRampToValueAtTime(pVol * 0.68, now + 0.009);
+            gB.gain.exponentialRampToValueAtTime(0.0001, now + pDur * 0.96);
+            oscB.connect(gB);
+            gB.connect(bellBus);
+            oscB.start(now);
+            oscB.stop(now + pDur + 0.04);
+        }
+
+        // Brief metallic strike clapper transient (bandpass-filtered noise + high metallic ping)
+        const strikeSrc = ctx.createBufferSource();
+        strikeSrc.buffer = this._getNoiseBuffer(ctx);
+        const strikeFilter = ctx.createBiquadFilter();
+        strikeFilter.type = 'bandpass';
+        strikeFilter.frequency.setValueAtTime(Math.min(4800, freq * 16), now);
+        strikeFilter.Q.setValueAtTime(4.2, now);
+        const strikeGain = ctx.createGain();
+        strikeGain.gain.setValueAtTime(0.0001, now);
+        strikeGain.gain.linearRampToValueAtTime(0.42, now + 0.002);
+        strikeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+        strikeSrc.connect(strikeFilter);
+        strikeFilter.connect(strikeGain);
+        strikeGain.connect(bellBus);
+        strikeSrc.start(now, Math.random() * 0.5);
+        strikeSrc.stop(now + 0.08);
+
+        const pingOsc = ctx.createOscillator();
+        const pingGain = ctx.createGain();
+        pingOsc.type = 'triangle';
+        pingOsc.frequency.setValueAtTime(Math.min(6000, freq * 8.15), now);
+        pingOsc.frequency.exponentialRampToValueAtTime(Math.min(5400, freq * 7.6), now + 0.14);
+        pingGain.gain.setValueAtTime(0.0001, now);
+        pingGain.gain.linearRampToValueAtTime(0.24, now + 0.002);
+        pingGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+        pingOsc.connect(pingGain);
+        pingGain.connect(bellBus);
+        pingOsc.start(now);
+        pingOsc.stop(now + 0.18);
+    },
+
+    playDarkFigureAppear() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Deep chilling funeral tubular bell (A2 = 110 Hz)
+        this.playTubularBell(110, 0.24, 5.2, { startTime: now });
+
+        // Eerie lower-octave 55 Hz sub-boom underneath
+        this._tone(ctx, {
+            startTime: now,
+            duration: 2.8,
+            type: 'sine',
+            freq: 55,
+            freqEnd: 48,
+            volume: 0.28,
+            attack: 0.025
+        });
+
+        // 0.9s later: haunting minor-second/tritone bell (G#2 = 103.8 Hz)
+        this.playTubularBell(103.8, 0.20, 4.8, { startTime: now + 0.9 });
+
+        // Cold hollow fog wind sweeping in
+        this._noise(ctx, {
+            startTime: now + 0.05,
+            duration: 3.4,
+            filterType: 'bandpass',
+            filterFreq: 520,
+            filterFreqEnd: 190,
+            filterQ: 4.8,
+            volume: 0.14,
+            attack: 0.45
+        });
+        this._noise(ctx, {
+            startTime: now + 0.7,
+            duration: 2.8,
+            filterType: 'bandpass',
+            filterFreq: 980,
+            filterFreqEnd: 340,
+            filterQ: 6.0,
+            volume: 0.065,
+            attack: 0.55
+        });
+    },
+
     playDarkFigureTeleport() {
         const ctx = this._ready();
         if (!ctx) return;
         const now = ctx.currentTime;
 
-        // Eerie low haunted sub-drone (~0.45s)
+        // Distant hollow eerie tubular bell chime (D3 = 146.8 Hz or C#3 = 138.6 Hz)
+        const chimeFreq = Math.random() < 0.5 ? 146.8 : 138.6;
+        this.playTubularBell(chimeFreq, 0.11, 3.0, { startTime: now });
+
+        // Cold rushing shadow-fog whoosh
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.85,
+            filterType: 'bandpass',
+            filterFreq: 1850,
+            filterFreqEnd: 240,
+            filterQ: 2.8,
+            volume: 0.22,
+            attack: 0.04
+        });
+        this._noise(ctx, {
+            startTime: now + 0.08,
+            duration: 0.72,
+            filterType: 'highpass',
+            filterFreq: 2400,
+            filterFreqEnd: 920,
+            filterQ: 1.8,
+            volume: 0.08,
+            attack: 0.05
+        });
         this._tone(ctx, {
             startTime: now,
-            duration: 0.45,
+            duration: 0.55,
             type: 'sine',
-            freq: 64,
-            freqEnd: 36,
-            volume: 0.32,
+            freq: 74,
+            freqEnd: 34,
+            volume: 0.24,
             attack: 0.03
         });
-        this._tone(ctx, {
-            startTime: now,
-            duration: 0.42,
-            type: 'sawtooth',
-            freq: 73,
-            freqEnd: 48,
-            detune: -18,
-            filterFreq: 210,
-            filterFreqEnd: 85,
-            filterQ: 2.6,
-            volume: 0.12,
-            attack: 0.025
-        });
+    },
 
-        // Brief creepy static whisper crackle
-        this._noise(ctx, {
-            startTime: now + 0.02,
-            duration: 0.24,
-            filterType: 'bandpass',
-            filterFreq: 2600,
-            filterFreqEnd: 780,
-            filterQ: 3.4,
-            volume: 0.18,
-            attack: 0.008
-        });
-        this._noise(ctx, {
-            startTime: now + 0.14,
-            duration: 0.22,
-            filterType: 'highpass',
-            filterFreq: 3400,
-            filterQ: 2.0,
-            volume: 0.09,
-            attack: 0.01
-        });
+    playDarkFigureJumpscare() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const dur = 1.25;
+
+        // Safe dynamics compressor/limiter + master envelope
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.setValueAtTime(-10, now);
+        limiter.knee.setValueAtTime(6, now);
+        limiter.ratio.setValueAtTime(16, now);
+        limiter.attack.setValueAtTime(0.002, now);
+        limiter.release.setValueAtTime(0.16, now);
+
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.0001, now);
+        master.gain.linearRampToValueAtTime(0.72, now + 0.01);
+        master.gain.setValueAtTime(0.64, now + 0.72);
+        master.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        limiter.connect(master);
+        master.connect(ctx.destination);
+
+        // Aggressive soft-clipping distortion for bone-chilling horror shriek
+        const shaper = ctx.createWaveShaper();
+        const curve = new Float32Array(256);
+        for (let i = 0; i < 256; i++) {
+            const x = (i * 2) / 256 - 1;
+            curve[i] = Math.tanh(x * 6.5);
+        }
+        shaper.curve = curve;
+        shaper.oversample = '2x';
+        shaper.connect(limiter);
+
+        // 1. Violent dissonant clanging double tubular-bell crash (minor second + tritone)
+        this.playTubularBell(110.0, 0.52, 1.35, { startTime: now, destination: limiter });
+        this.playTubularBell(116.54, 0.48, 1.35, { startTime: now + 0.015, destination: limiter });
+        this.playTubularBell(155.56, 0.42, 1.25, { startTime: now + 0.03, destination: shaper });
+
+        // 2. Heavy sub-bass slam
+        const sub = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(145, now);
+        sub.frequency.exponentialRampToValueAtTime(24, now + 1.05);
+        subGain.gain.setValueAtTime(0.0001, now);
+        subGain.gain.linearRampToValueAtTime(0.85, now + 0.008);
+        subGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+        sub.connect(subGain);
+        subGain.connect(limiter);
+        sub.start(now);
+        sub.stop(now + 1.20);
+
+        // 3. Bone-chilling distorted horror shriek cluster
+        const shriekFreqs = [
+            [622.25, 466.16],
+            [659.25, 710.0],
+            [880.0, 740.0],
+            [1244.5, 1480.0],
+            [1318.5, 932.3]
+        ];
+        for (let i = 0; i < shriekFreqs.length; i++) {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = i % 2 === 0 ? 'sawtooth' : 'square';
+            osc.frequency.setValueAtTime(shriekFreqs[i][0], now);
+            osc.frequency.exponentialRampToValueAtTime(shriekFreqs[i][1], now + dur * 0.92);
+            osc.detune.setValueAtTime((i - 2) * 32, now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.20, now + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.96);
+            osc.connect(g);
+            g.connect(shaper);
+            osc.start(now);
+            osc.stop(now + dur + 0.02);
+        }
+
+        // 4. Ripped metallic-wind shriek noise
+        const noiseSrc = ctx.createBufferSource();
+        noiseSrc.buffer = this._getNoiseBuffer(ctx);
+        const screechFilter = ctx.createBiquadFilter();
+        screechFilter.type = 'bandpass';
+        screechFilter.frequency.setValueAtTime(4200, now);
+        screechFilter.frequency.exponentialRampToValueAtTime(1150, now + 1.15);
+        screechFilter.Q.setValueAtTime(5.2, now);
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.0001, now);
+        noiseGain.gain.linearRampToValueAtTime(0.62, now + 0.01);
+        noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.18);
+
+        noiseSrc.connect(screechFilter);
+        screechFilter.connect(noiseGain);
+        noiseGain.connect(shaper);
+        noiseSrc.start(now, Math.random() * 0.4);
+        noiseSrc.stop(now + dur + 0.02);
     },
 
     playShadowBreath() {
