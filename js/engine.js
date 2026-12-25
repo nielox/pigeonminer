@@ -38,6 +38,15 @@ const engine = {
     _lastFireSfxTime: 0,
     _lastShadowSfxTime: 0,
 
+    // 3D Scary Black Figure & Red/Dark World state
+    darkFigure3D: null,
+    darkFigureActive: false,
+    darkFigureEndTime: 0,
+    darkFigureNextTeleport: 0,
+    darkFigureCornerIdx: -1,
+    darkWorldBlend: 0,
+    _wasDarkBlended: false,
+
     // Interactive orbit camera state
     cameraAngle: 0,
     targetCameraAngle: 0,
@@ -57,6 +66,12 @@ const engine = {
     _mineTargetPos: new THREE.Vector3(0, 1.15, -2.5),
     _tmpColorA: new THREE.Color(),
     _tmpColorB: new THREE.Color(),
+    _tmpColorC: new THREE.Color(),
+    _horrorBgColor: new THREE.Color(0x180204),
+    _horrorDirColor: new THREE.Color(0xdc143c),
+    _horrorHemiSkyColor: new THREE.Color(0x450a0a),
+    _horrorHemiGroundColor: new THREE.Color(0x090102),
+    _horrorCrystalColor: new THREE.Color(0xef4444),
     _fireColorYellow: new THREE.Color(0xfff3a0),
     _fireColorOrange: new THREE.Color(0xff7b00),
     _fireColorRed: new THREE.Color(0xdc2626),
@@ -190,27 +205,37 @@ const engine = {
                 const p = _this.pigeonGroups[i];
                 const pHits = raycaster.intersectObject(p, true);
                 if (pHits.length > 0) {
+                    // Hidden Pigeon ONLY morphs between Wolf, Dragon, and Cat (no normal click effects!)
+                    if (p.userData && (p.userData.type === 'hidden_pigeon' || p.userData.isHiddenPigeon)) {
+                        _this.morphHiddenPigeon(p, clientX, clientY);
+                        hitPigeon = true;
+                        break;
+                    }
+
                     p.userData.rotationSpeed = 0;
-                    const roll = Math.random() * 101.5;
-                    if (roll < 0.5) {
-                        // 0.5% chance: Scary dark figure in screen corner for 2 minutes, teleporting!
-                        if (typeof ui !== 'undefined' && typeof ui.triggerDarkFigure === 'function') {
-                            ui.triggerDarkFigure();
+                    const roll = Math.random() * 101.6;
+                    if (roll < 0.1) {
+                        // 0.1% chance: Unlock Hidden Pigeon!
+                        if (typeof game !== 'undefined' && typeof game.unlockHiddenPigeon === 'function') {
+                            game.unlockHiddenPigeon();
                         }
-                    } else if (roll < 1.5) {
+                    } else if (roll < 0.6) {
+                        // 0.5% chance: 3D Scary Black Figure in the pigeon world for 2 minutes, teleporting!
+                        _this.startDarkFigure3D();
+                    } else if (roll < 1.6) {
                         // 1% chance: Sigeon Worm Pigeon picture for 3 seconds
                         if (typeof ui !== 'undefined' && typeof ui.triggerSigeonWorm === 'function') {
                             ui.triggerSigeonWorm();
                         }
-                    } else if (roll < 6.5) {
+                    } else if (roll < 6.6) {
                         // 5% chance: Very scary pigeon face jumpscare
                         if (typeof ui !== 'undefined' && typeof ui.triggerScaryJumpscare === 'function') {
                             ui.triggerScaryJumpscare();
                         }
-                    } else if (roll < 26.5) {
+                    } else if (roll < 26.6) {
                         // 20% chance: Pigeon poops!
                         _this.spawnPigeonPoop(p, clientX, clientY);
-                    } else if (roll < 51.5) {
+                    } else if (roll < 51.6) {
                         // 25% chance: Jumpscare with this pigeon's face
                         if (typeof ui !== 'undefined' && typeof ui.triggerPigeonJumpscare === 'function') {
                             ui.triggerPigeonJumpscare(p.userData.type || 'base');
@@ -357,7 +382,22 @@ const engine = {
                         iconCamera.lookAt(0, 0.55, 0);
                         p.position.set(0, -0.05, 0);
                         p.rotation.y = 0.2;
-                    } else if (key === 'ozzy' || key === 'pepper' || key === 'worm') {
+                    } else if (key === 'hidden_pigeon') {
+                        iconCamera.position.set(1.25, 0.92, 2.85);
+                        iconCamera.lookAt(0, 0.38, 0);
+                        p.position.set(0, -0.15, 0);
+                        p.rotation.y = 0.3;
+                    } else if (key === 'friend') {
+                        iconCamera.position.set(0.45, 0.92, 3.05);
+                        iconCamera.lookAt(0, 0.42, 0);
+                        p.position.set(0, -0.22, 0);
+                        p.rotation.y = 0.28;
+                    } else if (key === 'worm') {
+                        iconCamera.position.set(1.45, 0.88, 2.65);
+                        iconCamera.lookAt(0, 0.32, 0);
+                        p.position.set(0, -0.12, 0);
+                        p.rotation.y = 0.35;
+                    } else if (key === 'ozzy' || key === 'pepper') {
                         iconCamera.position.set(1.5, 0.85, 2.55);
                         iconCamera.lookAt(0, 0.35, 0);
                         p.position.set(0, -0.15, 0);
@@ -837,7 +877,7 @@ const engine = {
                 const t = typesArray[cursor];
                 const weight = (t === 'ultimate_dragon' || t === 'shadow_dragon') ? 1.65 : 1.0;
                 if (rowItems.length > 0 && usedUnits + weight > cap) break;
-                rowItems.push({ type: t, weight: weight });
+                rowItems.push({ type: t, weight: weight, slotIndex: cursor });
                 usedUnits += weight;
                 cursor++;
             }
@@ -879,7 +919,10 @@ const engine = {
                 pg.position.set(posX, 0, posZ);
                 pg.rotation.y = faceAngle;
 
+                const squadSlotIdx = item.slotIndex;
                 pg.userData.type = item.type;
+                pg.userData.slotIndex = squadSlotIdx;
+                pg.userData.birthTime = (typeof GAME_STATE !== 'undefined' && GAME_STATE.equippedBirthTimes && GAME_STATE.equippedBirthTimes[squadSlotIdx]) || 0;
                 pg.userData.initialY = 0;
                 pg.userData.homeX = posX;
                 pg.userData.homeZ = posZ;
@@ -887,6 +930,22 @@ const engine = {
                 pg.userData.jumpVelocity = 0;
                 pg.userData.rotationSpeed = 0;
                 pg.userData.phase = (r * 1.7 + j * 0.9);
+
+                // Apply initial mini baby growth scale immediately so there is no pop-in
+                if (pg.userData.birthTime > 0) {
+                    const initElapsed = Date.now() - pg.userData.birthTime;
+                    const growthDuration = 300000;
+                    if (initElapsed < growthDuration) {
+                        const s = 0.42 + 0.58 * Math.max(0, initElapsed / growthDuration);
+                        pg.scale.setScalar(s);
+                    } else {
+                        pg.scale.setScalar(1);
+                        pg.userData.birthTime = 0;
+                        if (typeof GAME_STATE !== 'undefined' && GAME_STATE.equippedBirthTimes) {
+                            GAME_STATE.equippedBirthTimes[squadSlotIdx] = 0;
+                        }
+                    }
+                }
 
                 if (item.type === 'ultimate_dragon' || item.type === 'shadow_dragon') {
                     pg.userData.fireBreathTimer = 2.0 + Math.random() * 3.5;
@@ -1310,9 +1369,27 @@ const engine = {
 
         // Update squad pigeons
         let fireTexUpdated = false;
+        const nowMs = Date.now();
         for (let i = 0; i < this.pigeonGroups.length; i++) {
             const pg = this.pigeonGroups[i];
             const ud = pg.userData || {};
+
+            // Mini Baby Growth (5 minutes = 300,000 ms)
+            if (ud.birthTime > 0) {
+                const elapsed = nowMs - ud.birthTime;
+                const growthDuration = 300000;
+                if (elapsed < growthDuration) {
+                    const s = 0.42 + 0.58 * Math.max(0, elapsed / growthDuration);
+                    pg.scale.setScalar(s);
+                } else {
+                    pg.scale.setScalar(1);
+                    ud.birthTime = 0;
+                    if (typeof GAME_STATE !== 'undefined' && GAME_STATE.equippedBirthTimes && ud.slotIndex !== undefined) {
+                        GAME_STATE.equippedBirthTimes[ud.slotIndex] = 0;
+                    }
+                }
+            }
+
             const phase = ud.phase || pg.position.x;
             const isShadowDragon = (ud.type === 'shadow_dragon' || ud.isShadowDragon);
             const isUltimate = !isShadowDragon && (ud.type === 'ultimate_dragon' || ud.isUltimateDragon || ud.isUltimate);
@@ -1545,15 +1622,111 @@ const engine = {
             }
         }
 
-        // Dynamic sky & fog color blending
+        // 3D Scary Black Figure update & Red/Dark World Transformation blend
+        const targetDarkBlend = this.darkFigureActive ? 1 : 0;
+        this.darkWorldBlend += (targetDarkBlend - this.darkWorldBlend) * Math.min(1, delta * 2.4);
+        if (!this.darkFigureActive && this.darkWorldBlend < 0.002) {
+            this.darkWorldBlend = 0;
+        }
+
+        if (this.darkFigureActive) {
+            if (now >= this.darkFigureEndTime) {
+                this.stopDarkFigure3D();
+            } else {
+                if (now >= this.darkFigureNextTeleport) {
+                    this.teleportDarkFigure3D();
+                }
+                if (this.darkFigure3D && this.camera) {
+                    const dx = this.camera.position.x - this.darkFigure3D.position.x;
+                    const dz = this.camera.position.z - this.darkFigure3D.position.z;
+                    this.darkFigure3D.rotation.y = Math.atan2(dx, dz);
+                    this.darkFigure3D.position.y = Math.sin(time * 2.1) * 0.08;
+
+                    if (this.darkFigure3D.userData && this.darkFigure3D.userData.scaryEye) {
+                        const eye = this.darkFigure3D.userData.scaryEye;
+                        const eyePulse = 1.0 + Math.sin(time * 7.5) * 0.14;
+                        eye.scale.setScalar(eyePulse);
+                        if (eye.material && eye.material.emissiveIntensity !== undefined) {
+                            eye.material.emissiveIntensity = 1.15 + Math.sin(time * 5.5) * 0.45;
+                        }
+                    }
+
+                    // Occasional dark crimson/black shadow wisps around the figure
+                    if (Math.random() < 0.24) {
+                        const wispColors = [0x090102, 0x260409, 0x7f1d1d, 0xdc2626];
+                        const wMat = new THREE.MeshBasicMaterial({
+                            color: wispColors[Math.floor(Math.random() * wispColors.length)],
+                            transparent: true,
+                            opacity: 0.78,
+                            depthWrite: false
+                        });
+                        const wisp = new THREE.Mesh(this._sharedEmberGeo, wMat);
+                        wisp.position.set(
+                            this.darkFigure3D.position.x + (Math.random() - 0.5) * 1.15,
+                            this.darkFigure3D.position.y + 0.35 + Math.random() * 2.1,
+                            this.darkFigure3D.position.z + (Math.random() - 0.5) * 1.15
+                        );
+                        wisp.scale.setScalar(0.9 + Math.random() * 1.1);
+                        wisp.userData = {
+                            velocity: new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.85 + Math.random() * 1.1, (Math.random() - 0.5) * 0.5),
+                            life: 0.85,
+                            maxLife: 0.85,
+                            isFireP: true,
+                            sharedGeo: true
+                        };
+                        this.scene.add(wisp);
+                        this.particles.push(wisp);
+                    }
+                }
+            }
+        }
+
+        // Dynamic sky & fog color blending + Red & Dark World Transformation
+        const targetMine = MINES[GAME_STATE.currentMine || 0] || MINES[0];
         if (this.scene && this.scene.background) {
-            const targetMine = MINES[GAME_STATE.currentMine || 0] || MINES[0];
             const cycle = (Math.sin(time * 0.06) + 1) * 0.5;
             this._tmpColorA.setHex(targetMine.skyTop);
             this._tmpColorB.setHex(targetMine.skyBottom);
             this.scene.background.lerpColors(this._tmpColorA, this._tmpColorB, cycle);
+
+            if (this.darkWorldBlend > 0.005) {
+                this.scene.background.lerp(this._horrorBgColor, this.darkWorldBlend);
+            }
             if (this.scene.fog) {
                 this.scene.fog.color.copy(this.scene.background);
+            }
+        }
+
+        if (this.darkWorldBlend > 0.005) {
+            this._wasDarkBlended = true;
+            const b = this.darkWorldBlend;
+            if (this.dirLight) {
+                this._tmpColorC.setHex(targetMine.lightOffset || 0xffffff);
+                this.dirLight.color.lerpColors(this._tmpColorC, this._horrorDirColor, b);
+                this.dirLight.intensity = 1.35 - 0.45 * b;
+            }
+            if (this.hemiLight) {
+                this._tmpColorC.setHex(targetMine.skyBottom || 0x60a5fa);
+                this.hemiLight.color.lerpColors(this._tmpColorC, this._horrorHemiSkyColor, b);
+                this._tmpColorC.set(targetMine.groundBase || '#2d1c10');
+                this.hemiLight.groundColor.lerpColors(this._tmpColorC, this._horrorHemiGroundColor, b);
+            }
+            if (this.crystalLight) {
+                this._tmpColorC.setHex(targetMine.crystalColor);
+                this.crystalLight.color.lerpColors(this._tmpColorC, this._horrorCrystalColor, b);
+            }
+        } else if (this._wasDarkBlended) {
+            this._wasDarkBlended = false;
+            if (this.dirLight) {
+                this.dirLight.color.setHex(targetMine.lightOffset || 0xffffff);
+                this.dirLight.intensity = 1.35;
+            }
+            if (this.hemiLight) {
+                this.hemiLight.color.setHex(targetMine.skyBottom || 0x60a5fa);
+                this.hemiLight.groundColor.set(targetMine.groundBase || '#2d1c10');
+            }
+            if (this.crystalLight) {
+                this.crystalLight.color.setHex(targetMine.crystalColor);
             }
         }
 
@@ -1726,6 +1899,160 @@ const engine = {
         }
         if (typeof ui !== 'undefined' && typeof ui.showFloatingText === 'function') {
             ui.showFloatingText(clientX, clientY - 20, '💩 *splat*', false, false);
+        }
+    },
+
+    morphHiddenPigeon: function (p, clientX, clientY) {
+        if (!p || !p.userData) return;
+        const ud = p.userData;
+        const forms = ud.morphForms;
+        const count = (forms && forms.length > 0) ? forms.length : 3;
+        const nextIdx = ((ud.morphIndex || 0) + 1) % count;
+        ud.morphIndex = nextIdx;
+
+        if (forms && forms.length > 0) {
+            for (let k = 0; k < forms.length; k++) {
+                if (forms[k]) forms[k].visible = (k === nextIdx);
+            }
+        }
+
+        // Burst of 14 glowing purple/cyan/gold transformation sparkles
+        if (this.scene) {
+            const sparkleColors = [0xa855f7, 0x38bdf8, 0xfacc15, 0xe879f9];
+            for (let i = 0; i < 14; i++) {
+                const sMat = new THREE.MeshBasicMaterial({
+                    color: sparkleColors[i % sparkleColors.length],
+                    transparent: true,
+                    opacity: 0.95,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                const spark = new THREE.Mesh(this._sharedSparkGeo, sMat);
+                spark.position.set(
+                    p.position.x + (Math.random() - 0.5) * 0.6,
+                    p.position.y + 0.55 + (Math.random() - 0.5) * 0.5,
+                    p.position.z + (Math.random() - 0.5) * 0.6
+                );
+                const angle = (i / 14) * Math.PI * 2 + Math.random() * 0.35;
+                const speed = 1.8 + Math.random() * 2.2;
+                spark.scale.setScalar(0.85 + Math.random() * 0.65);
+                spark.userData = {
+                    velocity: new THREE.Vector3(
+                        Math.cos(angle) * speed,
+                        1.4 + Math.random() * 2.4,
+                        Math.sin(angle) * speed
+                    ),
+                    life: 0.72,
+                    maxLife: 0.72,
+                    isGoldSpark: true,
+                    sharedGeo: true
+                };
+                this.scene.add(spark);
+                this.particles.push(spark);
+            }
+        }
+
+        if (typeof sfx !== 'undefined' && sfx && typeof sfx.playMorph === 'function') {
+            sfx.playMorph();
+        }
+
+        const defaultNames = ['🐺 Wolf Form', '🐉 Dragon Form', '🐱 Cat Form'];
+        const label = (ud.morphNames && ud.morphNames[nextIdx]) ? ud.morphNames[nextIdx] : defaultNames[nextIdx % defaultNames.length];
+        if (typeof ui !== 'undefined' && typeof ui.showFloatingText === 'function') {
+            ui.showFloatingText(clientX, clientY - 24, label, true, false);
+        }
+    },
+
+    startDarkFigure3D: function () {
+        if (!this.scene) return;
+        if (!this.darkFigure3D) {
+            if (typeof pigeonBuilder !== 'undefined' && typeof pigeonBuilder.createDarkFigure3D === 'function') {
+                this.darkFigure3D = pigeonBuilder.createDarkFigure3D();
+                this.scene.add(this.darkFigure3D);
+            } else {
+                return;
+            }
+        }
+
+        this.darkFigureActive = true;
+        this.darkFigureEndTime = Date.now() + 120000; // 2 minutes
+        this.darkFigure3D.visible = true;
+        this.teleportDarkFigure3D();
+
+        if (typeof sfx !== 'undefined' && sfx && typeof sfx.setMusicMood === 'function') {
+            sfx.setMusicMood('horror');
+        }
+        const vig = document.getElementById('horror-vignette');
+        if (vig) vig.classList.add('active');
+        this.shakeIntensity = 0.7;
+    },
+
+    teleportDarkFigure3D: function () {
+        if (!this.darkFigure3D || !this.scene) return;
+        const corners = [
+            [-7.5, 0, -6.5],
+            [7.5, 0, -6.5],
+            [-8.5, 0, 1.5],
+            [8.5, 0, 1.5],
+            [-5.5, 0, -9.5],
+            [5.5, 0, -9.5]
+        ];
+
+        let idx = Math.floor(Math.random() * corners.length);
+        if (idx === this.darkFigureCornerIdx) {
+            idx = (idx + 1 + Math.floor(Math.random() * (corners.length - 1))) % corners.length;
+        }
+        this.darkFigureCornerIdx = idx;
+
+        const pos = corners[idx];
+        this.darkFigure3D.position.set(pos[0], pos[1], pos[2]);
+
+        // Puff of dark-crimson/black shadow smoke particles
+        const smokeColors = [0x050102, 0x1a0307, 0x7f1d1d, 0xdc2626];
+        for (let i = 0; i < 16; i++) {
+            const pMat = new THREE.MeshBasicMaterial({
+                color: smokeColors[i % smokeColors.length],
+                transparent: true,
+                opacity: 0.88,
+                depthWrite: false
+            });
+            const p = new THREE.Mesh(this._sharedFlameGeo, pMat);
+            p.position.set(
+                pos[0] + (Math.random() - 0.5) * 1.2,
+                pos[1] + 0.4 + Math.random() * 1.9,
+                pos[2] + (Math.random() - 0.5) * 1.2
+            );
+            p.scale.setScalar(0.9 + Math.random() * 1.2);
+            p.userData = {
+                velocity: new THREE.Vector3(
+                    (Math.random() - 0.5) * 2.2,
+                    0.8 + Math.random() * 1.8,
+                    (Math.random() - 0.5) * 2.2
+                ),
+                life: 0.85 + Math.random() * 0.35,
+                maxLife: 1.15,
+                isFireP: true,
+                sharedGeo: true
+            };
+            this.scene.add(p);
+            this.particles.push(p);
+        }
+
+        if (typeof sfx !== 'undefined' && sfx && typeof sfx.playDarkFigureTeleport === 'function') {
+            sfx.playDarkFigureTeleport();
+        }
+        this.darkFigureNextTeleport = Date.now() + (5000 + Math.random() * 6000);
+    },
+
+    stopDarkFigure3D: function () {
+        if (this.darkFigure3D) {
+            this.darkFigure3D.visible = false;
+        }
+        this.darkFigureActive = false;
+        const vig = document.getElementById('horror-vignette');
+        if (vig) vig.classList.remove('active');
+        if (typeof sfx !== 'undefined' && sfx && typeof sfx.setMusicMood === 'function') {
+            sfx.setMusicMood('happy');
         }
     },
 

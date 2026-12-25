@@ -5,10 +5,6 @@ const ui = {
     _pigeonJumpscareTimer: null,
     _scaryJumpscareTimer: null,
     _sigeonWormTimer: null,
-    _darkFigureEndTimer: null,
-    _darkFigureTeleportTimer: null,
-    _darkFigureGlitchTimer: null,
-    _darkFigureCorner: null,
 
     formatNumber: function(num) {
         if (typeof num !== 'number' || isNaN(num)) return '0';
@@ -31,7 +27,7 @@ const ui = {
 
     checkAllPigeonsOwned: function() {
         let hasAll = true;
-        const pigeonKeys = Object.keys(PIGEON_TYPES).filter(k => k !== 'base');
+        const pigeonKeys = Object.keys(PIGEON_TYPES).filter(k => k !== 'base' && !PIGEON_TYPES[k].hidden);
         for (let i = 0; i < pigeonKeys.length; i++) {
             const k = pigeonKeys[i];
             if (!GAME_STATE.inventory[k] || (GAME_STATE.inventory[k].m + GAME_STATE.inventory[k].f) === 0) {
@@ -260,81 +256,9 @@ const ui = {
     },
 
     triggerDarkFigure: function() {
-        const overlay = document.getElementById('dark-figure-overlay');
-        if (!overlay) return;
-
-        const corners = ['corner-bl', 'corner-br', 'corner-tl', 'corner-tr'];
-        const self = this;
-
-        // Clear any existing timers so re-triggering resets the 2-minute duration without duplicating timers
-        if (this._darkFigureEndTimer) {
-            clearTimeout(this._darkFigureEndTimer);
-            this._darkFigureEndTimer = null;
+        if (typeof engine !== 'undefined' && typeof engine.startDarkFigure3D === 'function') {
+            engine.startDarkFigure3D();
         }
-        if (this._darkFigureTeleportTimer) {
-            clearTimeout(this._darkFigureTeleportTimer);
-            this._darkFigureTeleportTimer = null;
-        }
-        if (this._darkFigureGlitchTimer) {
-            clearTimeout(this._darkFigureGlitchTimer);
-            this._darkFigureGlitchTimer = null;
-        }
-
-        const pickCorner = function(exclude) {
-            const choices = exclude ? corners.filter(function(c) { return c !== exclude; }) : corners;
-            return choices[Math.floor(Math.random() * choices.length)];
-        };
-
-        const placeAtCorner = function(corner, withGlitch) {
-            corners.forEach(function(c) { overlay.classList.remove(c); });
-            overlay.classList.add(corner);
-            self._darkFigureCorner = corner;
-
-            if (withGlitch) {
-                overlay.classList.remove('teleporting');
-                void overlay.offsetWidth;
-                overlay.classList.add('teleporting');
-                if (self._darkFigureGlitchTimer) clearTimeout(self._darkFigureGlitchTimer);
-                self._darkFigureGlitchTimer = setTimeout(function() {
-                    overlay.classList.remove('teleporting');
-                    self._darkFigureGlitchTimer = null;
-                }, 350);
-            }
-
-            if (typeof sfx !== 'undefined' && typeof sfx.playDarkFigureTeleport === 'function') {
-                sfx.playDarkFigureTeleport();
-            }
-        };
-
-        const scheduleNextTeleport = function() {
-            const delay = 5000 + Math.floor(Math.random() * 6001); // 5 to 11 seconds
-            self._darkFigureTeleportTimer = setTimeout(function() {
-                const nextCorner = pickCorner(self._darkFigureCorner);
-                placeAtCorner(nextCorner, true);
-                scheduleNextTeleport();
-            }, delay);
-        };
-
-        // Immediately activate and place in a random corner
-        overlay.classList.add('active');
-        placeAtCorner(pickCorner(this._darkFigureCorner), false);
-        scheduleNextTeleport();
-
-        // After 2 minutes (120,000 ms), clear all timers and hide cleanly
-        this._darkFigureEndTimer = setTimeout(function() {
-            if (self._darkFigureTeleportTimer) {
-                clearTimeout(self._darkFigureTeleportTimer);
-                self._darkFigureTeleportTimer = null;
-            }
-            if (self._darkFigureGlitchTimer) {
-                clearTimeout(self._darkFigureGlitchTimer);
-                self._darkFigureGlitchTimer = null;
-            }
-            self._darkFigureEndTimer = null;
-            overlay.classList.remove('active', 'teleporting');
-            corners.forEach(function(c) { overlay.classList.remove(c); });
-            self._darkFigureCorner = null;
-        }, 120000);
     },
 
     showFloatingText: function(x, y, text, isCrit = false, isBread = false) {
@@ -466,16 +390,22 @@ const ui = {
     },
 
     populateInventory: function() {
-        // Update collection progress
+        // Update collection progress (exclude locked hidden pigeons from denominator)
         const allKeys = Object.keys(PIGEON_TYPES).filter(k => k !== 'base');
         let discovered = 0;
+        let totalDiscoverable = 0;
         for (let i = 0; i < allKeys.length; i++) {
-            const inv = GAME_STATE.inventory[allKeys[i]];
-            if (inv && (inv.m + inv.f) > 0) discovered++;
+            const k = allKeys[i];
+            const pData = PIGEON_TYPES[k];
+            const inv = GAME_STATE.inventory[k];
+            const isOwned = inv && (inv.m + inv.f) > 0;
+            if (pData.hidden && !isOwned) continue;
+            totalDiscoverable++;
+            if (isOwned) discovered++;
         }
         const progressEl = document.getElementById('collection-progress');
         if (progressEl) {
-            progressEl.innerText = `Discovered: ${discovered} / ${allKeys.length}`;
+            progressEl.innerText = `Discovered: ${discovered} / ${totalDiscoverable}`;
         }
 
         // Render equip slots
@@ -532,12 +462,17 @@ const ui = {
             const equippedCount = GAME_STATE.equipped.filter(t => t === key).length;
             const isUnlocked = owned > 0;
 
+            if (data.hidden && !isUnlocked) continue;
+
             const div = document.createElement('div');
             div.className = `inv-item tier-${data.rarity}${isUnlocked ? '' : ' locked'}${equippedCount > 0 ? ' active' : ''}`;
 
             let content = '';
             if (isUnlocked) {
                 content += `<div class="qty-badge">x${ui.formatNumber(owned)}</div>`;
+            }
+            if (data.hidden && isUnlocked) {
+                content += `<div class="hidden-badge">👁️ HIDDEN</div>`;
             }
 
             const rarityLabel = (typeof RARITY_LABELS !== 'undefined' && RARITY_LABELS[data.rarity])

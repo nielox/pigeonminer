@@ -365,83 +365,41 @@ button,
     100% { background-position: 220% center; }
 }
 
-/* 4. Ultra-Rare 0.5% Dark Figure Corner Stalker Overlay */
-#dark-figure-overlay {
+/* 4. 3D Dark Figure Haunt Horror Vignette Overlay */
+#horror-vignette {
     position: fixed;
-    z-index: 420;
-    pointer-events: none;
-    display: none;
-    width: clamp(140px, 26vmin, 260px);
-    height: clamp(190px, 38vmin, 360px);
-    transition: opacity 0.12s;
-}
-
-#dark-figure-overlay.active {
-    display: block;
-    animation: darkFigureCreep 4s ease-in-out infinite;
-}
-
-#dark-figure-overlay.corner-bl {
-    bottom: -10px;
-    left: -12px;
-    transform-origin: bottom left;
-}
-
-#dark-figure-overlay.corner-br {
-    bottom: -10px;
-    right: -12px;
-    transform-origin: bottom right;
-}
-
-#dark-figure-overlay.corner-tl {
-    top: -10px;
-    left: -12px;
-    transform-origin: top left;
-}
-
-#dark-figure-overlay.corner-tr {
-    top: -10px;
-    right: -12px;
-    transform-origin: top right;
-}
-
-#dark-figure-overlay.corner-br img,
-#dark-figure-overlay.corner-tr img {
-    transform: scaleX(-1);
-}
-
-#dark-figure-img {
+    inset: 0;
     width: 100%;
     height: 100%;
-    object-fit: contain;
-    filter: contrast(1.25) drop-shadow(0 0 24px rgba(0, 0, 0, 0.95));
-    -webkit-mask-image: radial-gradient(ellipse 68% 72% at 50% 52%, #000 55%, transparent 100%);
-    mask-image: radial-gradient(ellipse 68% 72% at 50% 52%, #000 55%, transparent 100%);
-    will-change: transform, filter, opacity;
+    z-index: 420;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+        ellipse at center,
+        rgba(0, 0, 0, 0) 35%,
+        rgba(69, 10, 10, 0.45) 72%,
+        rgba(127, 29, 29, 0.78) 90%,
+        rgba(10, 0, 0, 0.95) 100%
+    );
+    box-shadow: inset 0 0 110px rgba(153, 27, 27, 0.75);
+    transition: opacity 0.45s ease;
+    will-change: opacity, transform;
 }
 
-#dark-figure-overlay.teleporting {
-    animation: darkTeleportGlitch 0.36s steps(2, end) infinite;
+#horror-vignette.active {
+    opacity: 1;
+    animation: horrorVignettePulse 2.4s ease-in-out infinite;
 }
 
-@keyframes darkFigureCreep {
+@keyframes horrorVignettePulse {
     0%, 100% {
-        transform: translate(0, 0) scale(1);
-        opacity: 0.9;
+        opacity: 0.72;
+        box-shadow: inset 0 0 90px rgba(153, 27, 27, 0.65);
     }
     50% {
-        transform: translate(3px, -5px) scale(1.03);
-        opacity: 0.98;
+        opacity: 1;
+        box-shadow: inset 0 0 155px rgba(220, 38, 38, 0.9);
     }
-}
-
-@keyframes darkTeleportGlitch {
-    0%   { opacity: 0.95; transform: translate(0, 0) skewX(0deg); filter: contrast(1.8) brightness(1.3); }
-    20%  { opacity: 0.15; transform: translate(-10px, 6px) skewX(14deg) scale(1.08); filter: invert(0.85) contrast(2.6); }
-    40%  { opacity: 0.9;  transform: translate(12px, -8px) skewX(-16deg) scale(0.94); filter: contrast(2.8) brightness(0.45); }
-    60%  { opacity: 0.08; transform: translate(-8px, -6px) skewX(10deg) scale(1.12); filter: invert(1) brightness(1.8); }
-    80%  { opacity: 0.85; transform: translate(6px, 8px) skewX(-12deg) scale(0.97); filter: contrast(2.4) brightness(0.6); }
-    100% { opacity: 0.25; transform: translate(0, 0) skewX(0deg); filter: contrast(1.6) brightness(1.0); }
 }
 
 /* ============================================================
@@ -1285,6 +1243,22 @@ button,
     border: 1px solid rgba(15, 23, 42, 0.8);
     white-space: nowrap;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.hidden-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    background: linear-gradient(135deg, #dc2626, #7c3aed);
+    color: #ffffff;
+    border-radius: 8px;
+    padding: 2px 6px;
+    font-weight: 900;
+    font-size: 0.56rem;
+    letter-spacing: 0.04em;
+    border: 1px solid rgba(254, 202, 202, 0.65);
+    white-space: nowrap;
+    box-shadow: 0 0 10px rgba(220, 38, 38, 0.75), 0 2px 6px rgba(0, 0, 0, 0.6);
 }
 
 /* ============================================================

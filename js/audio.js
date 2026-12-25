@@ -2,6 +2,11 @@
 const sfx = {
     _ctx: null,
     _noiseBuf: null,
+    musicMood: 'happy',
+    _musicRunning: false,
+    _musicTimer: null,
+    _musicStep: 0,
+    _horrorDroneNodes: null,
     _muted: (function () {
         try {
             return localStorage.getItem('pigeonMinerMuted') === 'true';
@@ -18,7 +23,14 @@ const sfx = {
                 this._ctx = new AudioCtx();
             }
             if (this._ctx.state === 'suspended') {
-                this._ctx.resume().catch(function () {});
+                const self = this;
+                this._ctx.resume().then(function () {
+                    if (!self._muted && !self._musicRunning) {
+                        self.startMusic();
+                    }
+                }).catch(function () {});
+            } else if (!this._muted && !this._musicRunning) {
+                this.startMusic();
             }
             return this._ctx;
         } catch (e) {
@@ -35,7 +47,336 @@ const sfx = {
         try {
             localStorage.setItem('pigeonMinerMuted', this._muted ? 'true' : 'false');
         } catch (e) {}
+        if (this._muted) {
+            this.stopMusic();
+        } else {
+            this.init();
+            if (!this._musicRunning) {
+                this.startMusic();
+            }
+        }
         return this._muted;
+    },
+
+    _stopHorrorDrone() {
+        if (!this._horrorDroneNodes) return;
+        const nodes = this._horrorDroneNodes;
+        this._horrorDroneNodes = null;
+        try {
+            const ctx = this._ctx;
+            const now = ctx ? ctx.currentTime : 0;
+            if (nodes.masterGain && ctx) {
+                nodes.masterGain.gain.cancelScheduledValues(now);
+                nodes.masterGain.gain.setTargetAtTime(0.0001, now, 0.06);
+            }
+            const stopAt = now + 0.22;
+            const oscs = [nodes.osc1, nodes.osc2, nodes.lfo];
+            for (let i = 0; i < oscs.length; i++) {
+                if (oscs[i]) {
+                    try {
+                        oscs[i].stop(stopAt);
+                    } catch (e) {
+                        try { oscs[i].stop(); } catch (e2) {}
+                    }
+                }
+            }
+            setTimeout(function () {
+                for (let i = 0; i < oscs.length; i++) {
+                    if (oscs[i]) {
+                        try { oscs[i].disconnect(); } catch (e) {}
+                    }
+                }
+                if (nodes.filter) { try { nodes.filter.disconnect(); } catch (e) {} }
+                if (nodes.lfoGain) { try { nodes.lfoGain.disconnect(); } catch (e) {} }
+                if (nodes.masterGain) { try { nodes.masterGain.disconnect(); } catch (e) {} }
+            }, 300);
+        } catch (e) {}
+    },
+
+    _startHorrorDrone() {
+        if (this._muted || !this._ctx || this._horrorDroneNodes) return;
+        try {
+            const ctx = this._ctx;
+            const now = ctx.currentTime;
+
+            const masterGain = ctx.createGain();
+            masterGain.gain.setValueAtTime(0.0001, now);
+            masterGain.gain.linearRampToValueAtTime(0.11, now + 0.6);
+
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(140, now);
+            filter.Q.setValueAtTime(2.5, now);
+
+            // Eerie beating sub-drone: 42 Hz & 44.5 Hz
+            const osc1 = ctx.createOscillator();
+            osc1.type = 'sawtooth';
+            osc1.frequency.setValueAtTime(42.0, now);
+
+            const osc2 = ctx.createOscillator();
+            osc2.type = 'triangle';
+            osc2.frequency.setValueAtTime(44.5, now);
+
+            // Slow unsettling filter swell LFO
+            const lfo = ctx.createOscillator();
+            const lfoGain = ctx.createGain();
+            lfo.type = 'sine';
+            lfo.frequency.setValueAtTime(0.22, now);
+            lfoGain.gain.setValueAtTime(45, now);
+            lfo.connect(lfoGain);
+            lfoGain.connect(filter.frequency);
+
+            osc1.connect(filter);
+            osc2.connect(filter);
+            filter.connect(masterGain);
+            masterGain.connect(ctx.destination);
+
+            osc1.start(now);
+            osc2.start(now);
+            lfo.start(now);
+
+            this._horrorDroneNodes = {
+                osc1: osc1,
+                osc2: osc2,
+                lfo: lfo,
+                lfoGain: lfoGain,
+                filter: filter,
+                masterGain: masterGain
+            };
+        } catch (e) {}
+    },
+
+    stopMusic() {
+        this._musicRunning = false;
+        if (this._musicTimer) {
+            clearInterval(this._musicTimer);
+            this._musicTimer = null;
+        }
+        this._stopHorrorDrone();
+    },
+
+    startMusic() {
+        if (this.isMuted()) {
+            this.stopMusic();
+            return;
+        }
+        if (!this._ctx) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                this._ctx = new AudioCtx();
+            } catch (e) {
+                return;
+            }
+        }
+        if (this._musicRunning) return;
+
+        this._musicRunning = true;
+        this._musicStep = 0;
+
+        const self = this;
+
+        if (this.musicMood === 'horror') {
+            this._startHorrorDrone();
+            this._musicTimer = setInterval(function () {
+                self._tickHorrorMusic();
+            }, 460);
+        } else {
+            this._stopHorrorDrone();
+            // ~132 BPM eighth-note grid (227ms per step)
+            this._musicTimer = setInterval(function () {
+                self._tickHappyMusic();
+            }, 227);
+        }
+    },
+
+    setMusicMood(mood) {
+        const nextMood = (mood === 'horror') ? 'horror' : 'happy';
+        if (this.musicMood === nextMood && this._musicRunning) return;
+
+        this.musicMood = nextMood;
+
+        if (this._musicTimer) {
+            clearInterval(this._musicTimer);
+            this._musicTimer = null;
+        }
+        if (nextMood === 'happy') {
+            this._stopHorrorDrone();
+        }
+        this._musicRunning = false;
+
+        if (!this.isMuted() && this._ctx) {
+            this.startMusic();
+        }
+    },
+
+    _tickHappyMusic() {
+        if (this.isMuted() || !this._ctx || this._ctx.state !== 'running') return;
+        const ctx = this._ctx;
+        const now = ctx.currentTime;
+        const step = this._musicStep % 32;
+        this._musicStep++;
+
+        // Pentatonic marimba/kalimba melody: C5, D5, E5, G5, A5, C6
+        const C5 = 523.25, D5 = 587.33, E5 = 659.25, G5 = 783.99, A5 = 880.00, C6 = 1046.50;
+        const melody = [
+            C5, 0, E5, G5, A5, 0, G5, E5,
+            D5, 0, E5, G5, C6, 0, A5, 0,
+            G5, 0, A5, C6, G5, 0, E5, D5,
+            E5, 0, G5, E5, D5, 0, C5, 0
+        ];
+
+        // Warm soft sine-triangle bass: C3, F3, G3, A3
+        const C3 = 130.81, F3 = 174.61, G3 = 196.00, A3 = 220.00;
+        const bass = [
+            C3, 0, 0, C3, 0, 0, G3, 0,
+            F3, 0, 0, F3, 0, 0, C3, 0,
+            G3, 0, 0, G3, 0, 0, A3, 0,
+            A3, 0, 0, G3, 0, 0, C3, 0
+        ];
+
+        const note = melody[step];
+        if (note > 0) {
+            // Cozy marimba fundamental
+            this._tone(ctx, {
+                startTime: now,
+                duration: 0.24,
+                type: 'sine',
+                freq: note,
+                volume: 0.068,
+                attack: 0.005
+            });
+            // Bright kalimba overtone sparkle
+            this._tone(ctx, {
+                startTime: now,
+                duration: 0.11,
+                type: 'triangle',
+                freq: note * 2,
+                volume: 0.018,
+                attack: 0.003
+            });
+        }
+
+        const bassNote = bass[step];
+        if (bassNote > 0) {
+            this._tone(ctx, {
+                startTime: now,
+                duration: 0.34,
+                type: 'sine',
+                freq: bassNote,
+                volume: 0.072,
+                attack: 0.012
+            });
+            this._tone(ctx, {
+                startTime: now,
+                duration: 0.26,
+                type: 'triangle',
+                freq: bassNote,
+                filterFreq: 420,
+                volume: 0.025,
+                attack: 0.01
+            });
+        }
+
+        // Light sparkly chord bloom on bar downbeats
+        if (step % 8 === 0) {
+            const barIdx = Math.floor(step / 8);
+            const chords = [
+                [261.63, 329.63, 392.00], // C major
+                [349.23, 440.00, 523.25], // F major
+                [392.00, 493.88, 587.33], // G major
+                [220.00, 329.63, 392.00]  // Am7
+            ];
+            const chord = chords[barIdx] || chords[0];
+            for (let i = 0; i < chord.length; i++) {
+                this._tone(ctx, {
+                    startTime: now + i * 0.025,
+                    duration: 0.85,
+                    type: 'sine',
+                    freq: chord[i],
+                    volume: 0.022,
+                    attack: 0.04
+                });
+            }
+        }
+    },
+
+    _tickHorrorMusic() {
+        if (this.isMuted() || !this._ctx || this._ctx.state !== 'running') return;
+        const ctx = this._ctx;
+        const now = ctx.currentTime;
+        const step = this._musicStep;
+        this._musicStep++;
+
+        // Ensure horror drone is active if context just resumed
+        if (!this._horrorDroneNodes) {
+            this._startHorrorDrone();
+        }
+
+        // Slow creepy heartbeat thump (lub-dub) every 4 steps (~1.84s)
+        if (step % 4 === 0) {
+            // Lub
+            this._tone(ctx, {
+                startTime: now,
+                duration: 0.19,
+                type: 'sine',
+                freq: 68,
+                freqEnd: 32,
+                volume: 0.16,
+                attack: 0.012
+            });
+            // Dub
+            this._tone(ctx, {
+                startTime: now + 0.21,
+                duration: 0.22,
+                type: 'sine',
+                freq: 58,
+                freqEnd: 28,
+                volume: 0.13,
+                attack: 0.012
+            });
+        }
+
+        // Occasional dissonant minor-second horror chime/scrape (F#4 + G4)
+        if (step % 9 === 5 || (step % 7 === 3 && Math.random() < 0.35)) {
+            const fs4 = 369.99;
+            const g4 = 392.00;
+            this._tone(ctx, {
+                startTime: now,
+                duration: 1.35,
+                type: 'sawtooth',
+                freq: fs4,
+                freqEnd: fs4 * 0.985,
+                filterFreq: 950,
+                filterFreqEnd: 320,
+                filterQ: 4.0,
+                volume: 0.032,
+                attack: 0.04
+            });
+            this._tone(ctx, {
+                startTime: now + 0.03,
+                duration: 1.4,
+                type: 'triangle',
+                freq: g4,
+                freqEnd: g4 * 1.01,
+                detune: 14,
+                filterFreq: 1200,
+                filterFreqEnd: 420,
+                volume: 0.036,
+                attack: 0.05
+            });
+            // Faint metallic scrape whisper
+            this._noise(ctx, {
+                startTime: now,
+                duration: 0.45,
+                filterType: 'bandpass',
+                filterFreq: 2100,
+                filterFreqEnd: 880,
+                filterQ: 5.5,
+                volume: 0.028,
+                attack: 0.06
+            });
+        }
     },
 
     _ready() {
@@ -992,5 +1333,45 @@ const sfx = {
                 attack: 0.02
             });
         }
+    },
+
+    playMorph() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Magical shimmering rising-and-sparkling synth arpeggio (~0.35s)
+        const arp = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+        for (let i = 0; i < arp.length; i++) {
+            const t = now + i * 0.042;
+            this._tone(ctx, {
+                startTime: t,
+                duration: 0.16,
+                type: 'sine',
+                freq: arp[i],
+                freqEnd: arp[i] * 1.03,
+                detune: (i % 2 === 0 ? 5 : -5),
+                volume: 0.10,
+                attack: 0.004
+            });
+            this._tone(ctx, {
+                startTime: t + 0.006,
+                duration: 0.13,
+                type: 'triangle',
+                freq: arp[i] * 2,
+                volume: 0.042,
+                attack: 0.003
+            });
+        }
+        // Final crystalline sparkle shimmer
+        this._tone(ctx, {
+            startTime: now + 0.21,
+            duration: 0.16,
+            type: 'sine',
+            freq: 2093.0,
+            freqEnd: 2349.32,
+            volume: 0.06,
+            attack: 0.006
+        });
     }
 };

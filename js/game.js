@@ -61,9 +61,9 @@ const game = {
             GAME_STATE.luckLevel = 100;
             GAME_STATE.currentMine = MINES.length - 1;
 
-            // Unlock 5 Males and 5 Females of EVERY pigeon (including ultimate_dragon & shadow_dragon!)
+            // Unlock 5 Males and 5 Females of EVERY non-hidden pigeon (including ultimate_dragon & shadow_dragon!)
             for (const key in PIGEON_TYPES) {
-                if (key !== 'base') {
+                if (key !== 'base' && !PIGEON_TYPES[key].hidden) {
                     GAME_STATE.inventory[key] = { m: 5, f: 5 };
                 }
             }
@@ -130,6 +130,7 @@ const game = {
             GAME_STATE.inventory = {};
             GAME_STATE.unlockedPigeons.forEach(p => { this.addToInventory(p, 1, true); });
             GAME_STATE.equipped = [GAME_STATE.equippedPigeon || 'base'];
+            GAME_STATE.equippedBirthTimes = [0];
             delete GAME_STATE.unlockedPigeons;
             delete GAME_STATE.equippedPigeon;
         }
@@ -154,8 +155,21 @@ const game = {
 
         if (!Array.isArray(GAME_STATE.equipped)) {
             GAME_STATE.equipped = ['base'];
+            GAME_STATE.equippedBirthTimes = [0];
         } else {
-            GAME_STATE.equipped = GAME_STATE.equipped.filter(p => Boolean(PIGEON_TYPES[p]));
+            const rawBirths = Array.isArray(GAME_STATE.equippedBirthTimes) ? GAME_STATE.equippedBirthTimes : [];
+            const cleanEquipped = [];
+            const cleanBirths = [];
+            for (let i = 0; i < GAME_STATE.equipped.length; i++) {
+                const p = GAME_STATE.equipped[i];
+                if (PIGEON_TYPES[p]) {
+                    cleanEquipped.push(p);
+                    const bt = rawBirths[i];
+                    cleanBirths.push((typeof bt === 'number' && !isNaN(bt) && bt > 0) ? bt : 0);
+                }
+            }
+            GAME_STATE.equipped = cleanEquipped;
+            GAME_STATE.equippedBirthTimes = cleanBirths;
         }
     },
 
@@ -237,6 +251,7 @@ const game = {
         GAME_STATE.currentMine = 0;
         GAME_STATE.inventory = { base: { m: 1, f: 0 } };
         GAME_STATE.equipped = ['base'];
+        GAME_STATE.equippedBirthTimes = [0];
         GAME_STATE.maxSlots = 1;
         GAME_STATE.freeBoxes = 3;
         GAME_STATE.sellRate = 2;
@@ -371,7 +386,7 @@ const game = {
 
     getEffectiveWeight: function(key) {
         const data = PIGEON_TYPES[key];
-        if (!data || key === 'base' || data.rarity === 'ultimate') return 0;
+        if (!data || key === 'base' || data.rarity === 'ultimate' || data.hidden) return 0;
         if (this._rarePlusTiers[data.rarity]) {
             return data.chance * this.getLuckMultiplier();
         }
@@ -385,7 +400,7 @@ const game = {
     getTotalWeight: function() {
         let total = 0;
         for (const k in PIGEON_TYPES) {
-            if (k !== 'base' && PIGEON_TYPES[k].rarity !== 'ultimate') {
+            if (k !== 'base' && PIGEON_TYPES[k].rarity !== 'ultimate' && !PIGEON_TYPES[k].hidden) {
                 total += this.getEffectiveWeight(k);
             }
         }
@@ -719,7 +734,7 @@ const game = {
 
         let cumulative = effectiveMissWeight;
         for (const key in PIGEON_TYPES) {
-            if (key === 'base' || PIGEON_TYPES[key].rarity === 'ultimate') continue;
+            if (key === 'base' || PIGEON_TYPES[key].rarity === 'ultimate' || PIGEON_TYPES[key].hidden) continue;
             cumulative += this.getEffectiveWeight(key);
             if (roll <= cumulative) return key;
         }
@@ -770,10 +785,51 @@ const game = {
         }
         GAME_STATE.bread -= cost;
 
-        const babies = (Math.random() < 0.05) ? 2 : 1;
+        const babies = (Math.random() < 0.20) ? 2 : 1;
         const resultType = (Math.random() < 0.5) ? nestSelectedMale : nestSelectedFemale;
 
         this.addToInventory(resultType, babies, true);
+
+        // Ensure equippedBirthTimes is synced before auto-equipping newly hatched mini babies
+        if (!Array.isArray(GAME_STATE.equippedBirthTimes)) {
+            GAME_STATE.equippedBirthTimes = new Array(GAME_STATE.equipped.length).fill(0);
+        }
+        while (GAME_STATE.equippedBirthTimes.length < GAME_STATE.equipped.length) {
+            GAME_STATE.equippedBirthTimes.push(0);
+        }
+
+        // Auto-equip newly hatched baby (or both twins!) as mini babies
+        for (let b = 0; b < babies; b++) {
+            const nowTs = Date.now();
+            if (GAME_STATE.equipped.length < GAME_STATE.maxSlots) {
+                GAME_STATE.equipped.push(resultType);
+                GAME_STATE.equippedBirthTimes.push(nowTs);
+            } else if (GAME_STATE.equipped.length > 0) {
+                let replaceIdx = -1;
+                let lowestRank = Infinity;
+                for (let pass = 0; pass < 2 && replaceIdx === -1; pass++) {
+                    for (let i = 0; i < GAME_STATE.equipped.length; i++) {
+                        const bt = GAME_STATE.equippedBirthTimes[i] || 0;
+                        const isBaby = bt > 0 && (nowTs - bt) < 300000;
+                        if (pass === 0 && isBaby) continue;
+                        const pData = PIGEON_TYPES[GAME_STATE.equipped[i]];
+                        const rank = pData ? RARITY_ORDER.indexOf(pData.rarity) : -1;
+                        if (rank < lowestRank) {
+                            lowestRank = rank;
+                            replaceIdx = i;
+                        }
+                    }
+                }
+                if (replaceIdx === -1) replaceIdx = 0;
+                GAME_STATE.equipped[replaceIdx] = resultType;
+                GAME_STATE.equippedBirthTimes[replaceIdx] = nowTs;
+            }
+        }
+
+        if (typeof engine !== 'undefined' && engine.loadSquad) {
+            engine.loadSquad(GAME_STATE.equipped);
+        }
+
         this.checkAchievements();
         ui.updateStats();
         ui.populateNesting();
@@ -785,11 +841,45 @@ const game = {
         }
         this._playSfx('playUnlock', rarity);
 
-        ui.showUnlockModalSingle(resultType, `A ${PIGEON_TYPES[resultType].name} hatched!`);
+        ui.showUnlockModalSingle(
+            resultType,
+            `A ${PIGEON_TYPES[resultType].name} hatched! Auto-equipped as a mini baby (grows to full size in 5 mins)!`
+        );
         const titleEl = document.getElementById('unlocked-title');
         if (titleEl) {
             titleEl.innerText = babies === 2 ? 'TWINS HATCHED! 🥚🥚' : 'NEW BABY HATCHED! 🥚';
         }
+    },
+
+    unlockHiddenPigeon: function() {
+        this.addToInventory('hidden_pigeon', 1, true);
+
+        if (!Array.isArray(GAME_STATE.equippedBirthTimes)) {
+            GAME_STATE.equippedBirthTimes = new Array(GAME_STATE.equipped.length).fill(0);
+        }
+        while (GAME_STATE.equippedBirthTimes.length < GAME_STATE.equipped.length) {
+            GAME_STATE.equippedBirthTimes.push(0);
+        }
+
+        if (GAME_STATE.equipped.length < GAME_STATE.maxSlots) {
+            GAME_STATE.equipped.push('hidden_pigeon');
+            GAME_STATE.equippedBirthTimes.push(0);
+        }
+
+        if (typeof engine !== 'undefined') {
+            if (engine.loadSquad) engine.loadSquad(GAME_STATE.equipped);
+            engine.shakeIntensity = 1.2;
+        }
+
+        this.checkAchievements();
+        ui.updateStats();
+        ui.populateInventory();
+        this._playSfx('playUnlock', 'ultimate');
+        ui.triggerUltimateFlash();
+        ui.showUnlockModalSingle(
+            'hidden_pigeon',
+            '👁️ 0.1% SECRET DISCOVERED! Click it in your squad to morph between Wolf, Dragon & Cat!'
+        );
     },
 
     executeRoulette: function() {
@@ -806,7 +896,7 @@ const game = {
         const totalItems = 50;
         const winIndex = 43;
 
-        const validKeys = Object.keys(PIGEON_TYPES).filter(k => k !== 'base');
+        const validKeys = Object.keys(PIGEON_TYPES).filter(k => k !== 'base' && !PIGEON_TYPES[k].hidden);
 
         for (let i = 0; i < totalItems; i++) {
             let type = wonType;
@@ -912,7 +1002,7 @@ const game = {
             }
 
             for (const key in PIGEON_TYPES) {
-                if (key === 'base' || PIGEON_TYPES[key].rarity === 'ultimate') continue;
+                if (key === 'base' || PIGEON_TYPES[key].rarity === 'ultimate' || PIGEON_TYPES[key].hidden) continue;
                 const chance = (this.getEffectiveWeight(key) / totalWeight) * pigeonShare;
                 const expected = amount * chance;
                 let actual = 0;
@@ -968,7 +1058,7 @@ const game = {
         container.style.gridTemplateColumns = `repeat(auto-fit, minmax(${size}, 1fr))`;
         document.getElementById('multi-roulette-title').innerText = `Unboxing ${ui.formatNumber(amount)}x...`;
 
-        const validKeys = Object.keys(PIGEON_TYPES).filter(k => k !== 'base');
+        const validKeys = Object.keys(PIGEON_TYPES).filter(k => k !== 'base' && !PIGEON_TYPES[k].hidden);
         const visualBoxes = [];
 
         for (let i = 0; i < visualAmount; i++) {
@@ -1073,7 +1163,14 @@ const game = {
         }
 
         if (GAME_STATE.equipped.length < GAME_STATE.maxSlots) {
+            if (!Array.isArray(GAME_STATE.equippedBirthTimes)) {
+                GAME_STATE.equippedBirthTimes = new Array(GAME_STATE.equipped.length).fill(0);
+            }
+            while (GAME_STATE.equippedBirthTimes.length < GAME_STATE.equipped.length) {
+                GAME_STATE.equippedBirthTimes.push(0);
+            }
             GAME_STATE.equipped.push(type);
+            GAME_STATE.equippedBirthTimes.push(0);
             if (typeof engine !== 'undefined' && engine.loadSquad) {
                 engine.loadSquad(GAME_STATE.equipped);
             }
@@ -1089,6 +1186,9 @@ const game = {
 
     unequipSquad: function(index) {
         GAME_STATE.equipped.splice(index, 1);
+        if (Array.isArray(GAME_STATE.equippedBirthTimes)) {
+            GAME_STATE.equippedBirthTimes.splice(index, 1);
+        }
         if (typeof engine !== 'undefined' && engine.loadSquad) {
             engine.loadSquad(GAME_STATE.equipped);
         }
@@ -1123,6 +1223,7 @@ const game = {
         }
 
         GAME_STATE.equipped = newEquipped;
+        GAME_STATE.equippedBirthTimes = new Array(newEquipped.length).fill(0);
         if (typeof engine !== 'undefined') {
             if (engine.loadSquad) engine.loadSquad(GAME_STATE.equipped);
             engine.shakeIntensity = 0.2;
@@ -1135,6 +1236,7 @@ const game = {
 
     unequipAll: function() {
         GAME_STATE.equipped = [];
+        GAME_STATE.equippedBirthTimes = [];
         if (typeof engine !== 'undefined' && engine.loadSquad) {
             engine.loadSquad(GAME_STATE.equipped);
         }

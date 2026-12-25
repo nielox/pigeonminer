@@ -142,141 +142,801 @@ const pigeonBuilder = {
         return wingGroup;
     },
 
-    // Helper: Sigeon Worm Pigeon - realistic city pigeon front stretching into glossy pink earthworm
+    // Helper: Sigeon Worm Pigeon - matches real assets/sigeon-worm.png
+    // Slate-grey plump pigeon head seamlessly attached to a chubby, deeply ribbed
+    // horizontal slate-grey caterpillar-worm loaf resting flat on the ground (y = 0)
     createSigeonWorm: function(pigeonGroup) {
-        const texGrey = texGen.generateFeather('#9ca3af', '#4b5563');
-        const texDarkGrey = texGen.generateFeather('#4b5563', '#1f2937');
-        const texWorm = texGen.generateFeather('#f472b6', '#be185d', 'worm');
+        const texSlate = texGen.generateFeather('#6b7280', '#525b68');
 
-        const matGrey = new THREE.MeshStandardMaterial({ map: texGrey, roughness: 0.85, metalness: 0.08 });
-        const matWingBar = new THREE.MeshStandardMaterial({ map: texDarkGrey, roughness: 0.88, metalness: 0.08 });
-        const matIridescentGreen = new THREE.MeshStandardMaterial({
-            color: 0x10b981,
-            emissive: 0x065f46,
-            emissiveIntensity: 0.35,
-            roughness: 0.22,
+        const matSlate = new THREE.MeshStandardMaterial({
+            map: texSlate,
+            color: 0x6b7280,
+            roughness: 0.72,
+            metalness: 0.04
+        });
+        const matCrease = new THREE.MeshStandardMaterial({
+            color: 0x4b5563,
+            roughness: 0.82,
+            metalness: 0.04
+        });
+        const matBeak = new THREE.MeshStandardMaterial({
+            color: 0x374151,
+            roughness: 0.36,
+            metalness: 0.12
+        });
+        const matCere = new THREE.MeshStandardMaterial({
+            color: 0xe5e7eb,
+            roughness: 0.52,
+            metalness: 0.02
+        });
+        const matEye = new THREE.MeshStandardMaterial({
+            color: 0x050507,
+            roughness: 0.05,
             metalness: 0.65
         });
-        const matIridescentPurple = new THREE.MeshStandardMaterial({
-            color: 0x9333ea,
-            emissive: 0x581c87,
-            emissiveIntensity: 0.35,
-            roughness: 0.24,
-            metalness: 0.65
+        const matEyeRing = new THREE.MeshStandardMaterial({
+            color: 0xcbd5e1,
+            roughness: 0.65
         });
-        const matBeak = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.42 });
-        const matCere = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
-        const matEye = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.06, metalness: 0.85 });
         const matCatch = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        const matWorm = new THREE.MeshStandardMaterial({
-            map: texWorm,
-            color: 0xf9a8d4,
-            roughness: 0.35,
-            metalness: 0.08
-        });
-        const matClitellum = new THREE.MeshStandardMaterial({
-            color: 0xfbcfe8,
-            roughness: 0.30,
-            metalness: 0.06
-        });
 
-        // --- FRONT/UPPER HALF: Chubby realistic city pigeon chest & head ---
-        const chest = new THREE.Mesh(new THREE.SphereGeometry(0.42, 28, 22), matGrey);
-        chest.scale.set(0.95, 1.08, 1.05);
-        chest.position.set(0, 0.44, 0.38);
-        chest.castShadow = true;
-        pigeonGroup.add(chest);
+        // --- 18 tight overlapping rounded oval slate-grey accordion segments ---
+        // Running from front (z = +0.55) to rounded rear tail (z = -0.95),
+        // swelling plumply in the middle (rx ~0.44, ry ~0.36) and resting flush on y = 0
+        const segCount = 18;
+        const zStart = 0.55;
+        const zEnd = -0.95;
+        const segGeo = new THREE.SphereGeometry(1, 24, 18);
+        const creaseGeo = new THREE.TorusGeometry(1, 0.055, 10, 28);
 
-        // Soft upper chest puff blending toward neck
-        const upperChest = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 18), matGrey);
-        upperChest.scale.set(0.92, 0.96, 0.95);
-        upperChest.position.set(0, 0.72, 0.48);
-        upperChest.castShadow = true;
-        pigeonGroup.add(upperChest);
+        let prevRx = 0;
+        let prevRy = 0;
+        let prevZ = zStart;
 
-        // Shimmering iridescent green-purple neck collar rings
-        const collarGreen = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.055, 14, 28), matIridescentGreen);
-        collarGreen.rotation.x = Math.PI / 2 + 0.14;
-        collarGreen.position.set(0, 0.86, 0.52);
-        pigeonGroup.add(collarGreen);
+        for (let i = 0; i < segCount; i++) {
+            const t = i / (segCount - 1);
+            const z = zStart + (zEnd - zStart) * t;
 
-        const collarPurple = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.048, 14, 28), matIridescentPurple);
-        collarPurple.rotation.x = Math.PI / 2 + 0.16;
-        collarPurple.position.set(0, 0.79, 0.50);
-        pigeonGroup.add(collarPurple);
+            // Smooth loaf envelope: plump rounded front, fullest middle, smooth tapered rear
+            const env = 0.42 + 0.58 * Math.sin(Math.pow(t, 0.78) * Math.PI * 0.82 + 0.36);
+            const rx = 0.44 * env;
+            const ry = 0.36 * env;
+            const rz = 0.095 + 0.035 * (1 - Math.abs(t - 0.5) * 2);
 
-        // Cute chubby pigeon head
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 20), matGrey);
+            const seg = new THREE.Mesh(segGeo, matSlate);
+            seg.scale.set(rx, ry, rz);
+            // Flatten bottom slightly against y = 0 so the loaf sits flush on the ground
+            seg.position.set(0, ry * 0.92, z);
+            seg.castShadow = true;
+            seg.receiveShadow = true;
+            pigeonGroup.add(seg);
+
+            // Slightly darker grey recessed crease ring between adjacent accordion ribs
+            if (i > 0) {
+                const midRx = (rx + prevRx) * 0.485;
+                const midRy = (ry + prevRy) * 0.485;
+                const midZ = (z + prevZ) * 0.5;
+
+                const crease = new THREE.Mesh(creaseGeo, matCrease);
+                crease.scale.set(midRx, midRy, 0.42);
+                crease.position.set(0, midRy * 0.94, midZ);
+                pigeonGroup.add(crease);
+            }
+
+            prevRx = rx;
+            prevRy = ry;
+            prevZ = z;
+        }
+
+        // Rounded rear cap tucked smoothly at the very back
+        const tailCap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 16), matSlate);
+        tailCap.scale.set(1.12, 0.92, 0.85);
+        tailCap.position.set(0, 0.16, zEnd - 0.04);
+        tailCap.castShadow = true;
+        pigeonGroup.add(tailCap);
+
+        // --- Seamless plump slate-grey pigeon neck rising from front-top ---
+        const neckRibs = [
+            { y: 0.30, z: 0.54, rx: 0.25, ry: 0.10, rz: 0.23 },
+            { y: 0.38, z: 0.52, rx: 0.22, ry: 0.09, rz: 0.21 },
+            { y: 0.46, z: 0.50, rx: 0.19, ry: 0.085, rz: 0.19 }
+        ];
+        for (let i = 0; i < neckRibs.length; i++) {
+            const nr = neckRibs[i];
+            const nMesh = new THREE.Mesh(segGeo, matSlate);
+            nMesh.scale.set(nr.rx, nr.ry, nr.rz);
+            nMesh.position.set(0, nr.y, nr.z);
+            nMesh.castShadow = true;
+            pigeonGroup.add(nMesh);
+        }
+
+        const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.24, 0.34, 20), matSlate);
+        neckCore.position.set(0, 0.42, 0.50);
+        neckCore.rotation.x = -0.10;
+        neckCore.castShadow = true;
+        pigeonGroup.add(neckCore);
+
+        // --- Small round slate-grey pigeon head (y = 0.58, z = 0.48) ---
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.195, 24, 20), matSlate);
         head.scale.set(0.96, 1.0, 1.08);
-        head.position.set(0, 1.06, 0.56);
+        head.position.set(0, 0.58, 0.48);
         head.castShadow = true;
         pigeonGroup.add(head);
 
-        // Cute round black eyes with crisp white specular catchlights
+        // Cute glossy dark eyes with faint pale eye-ring & crisp white catchlight
         for (let s = -1; s <= 1; s += 2) {
-            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 16), matEye);
-            eye.position.set(s * 0.155, 0.04, 0.19);
+            const eyeRing = new THREE.Mesh(new THREE.TorusGeometry(0.040, 0.008, 10, 20), matEyeRing);
+            eyeRing.position.set(s * 0.145, 0.032, 0.115);
+            eyeRing.rotation.y = s * 0.92;
+            head.add(eyeRing);
+
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 16), matEye);
+            eye.position.set(s * 0.148, 0.032, 0.116);
             head.add(eye);
 
-            const catchMain = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 10), matCatch);
-            catchMain.position.set(s * 0.018, 0.022, 0.042);
-            eye.add(catchMain);
-
-            const catchTiny = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 8), matCatch);
-            catchTiny.position.set(-s * 0.012, -0.014, 0.044);
-            eye.add(catchTiny);
+            const catchDot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 10), matCatch);
+            catchDot.position.set(s * 0.014, 0.014, 0.026);
+            eye.add(catchDot);
         }
 
-        // Orange beak with realistic white pigeon cere
-        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.22, 16), matBeak);
-        beak.rotation.x = Math.PI / 2 + 0.08;
-        beak.position.set(0, -0.02, 0.30);
+        // Sleek dark-grey tapered beak angling slightly downward
+        const beak = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.165, 16), matBeak);
+        beak.rotation.x = Math.PI / 2 + 0.22;
+        beak.position.set(0, -0.025, 0.245);
         head.add(beak);
 
-        const cere = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), matCere);
-        cere.scale.set(1.25, 0.72, 0.85);
-        cere.position.set(0, 0.025, 0.23);
+        // Crisp pale-white fleshy cere bump at the base of the beak
+        const cere = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), matCere);
+        cere.scale.set(1.22, 0.72, 0.92);
+        cere.position.set(0, 0.016, 0.195);
         head.add(cere);
+    },
 
-        // Two small folded grey wings tucked neatly on the sides of the chest
+    // Helper: ULTRA-CUTE plump velvety blackbird borb for 'friend'
+    createCuteBlackbird: function(pigeonGroup) {
+        const matVelvet = new THREE.MeshStandardMaterial({
+            color: 0x18181b,
+            roughness: 0.92,
+            metalness: 0.04
+        });
+        const matWing = new THREE.MeshStandardMaterial({
+            color: 0x121216,
+            roughness: 0.90,
+            metalness: 0.06
+        });
+        const matBeak = new THREE.MeshStandardMaterial({
+            color: 0xf59e0b,
+            roughness: 0.35,
+            metalness: 0.08
+        });
+        const matFoot = new THREE.MeshStandardMaterial({
+            color: 0xf59e0b,
+            roughness: 0.45
+        });
+        const matKawaiiEye = new THREE.MeshStandardMaterial({
+            color: 0x050507,
+            roughness: 0.05,
+            metalness: 0.2
+        });
+        const matSparkle = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const matBlush = new THREE.MeshStandardMaterial({
+            color: 0xf472b6,
+            roughness: 0.9,
+            metalness: 0.0
+        });
+
+        // Chubby round fluffy borb body (y = 0.48)
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 28, 24), matVelvet);
+        body.scale.set(1.06, 0.96, 1.12);
+        body.position.set(0, 0.48, 0.0);
+        body.castShadow = true;
+        pigeonGroup.add(body);
+
+        // Soft chest fluff puff
+        const chestFluff = new THREE.Mesh(new THREE.SphereGeometry(0.32, 22, 18), matVelvet);
+        chestFluff.scale.set(1.02, 0.95, 0.88);
+        chestFluff.position.set(0, 0.46, 0.24);
+        pigeonGroup.add(chestFluff);
+
+        // Slightly oversized cute round head (y = 0.92, z = 0.22)
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 0.92, 0.22);
+        pigeonGroup.add(headGroup);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 28, 24), matVelvet);
+        head.scale.set(1.04, 0.98, 1.02);
+        head.castShadow = true;
+        headGroup.add(head);
+
+        // Two tiny adorable curved head-tuft feathers on top
+        const tuft1 = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 12), matVelvet);
+        tuft1.position.set(-0.025, 0.36, 0.02);
+        tuft1.rotation.z = 0.28;
+        tuft1.rotation.x = -0.22;
+        headGroup.add(tuft1);
+
+        const tuft2 = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.13, 12), matVelvet);
+        tuft2.position.set(0.035, 0.345, -0.02);
+        tuft2.rotation.z = -0.34;
+        tuft2.rotation.x = -0.28;
+        headGroup.add(tuft2);
+
+        // ULTRA-CUTE KAWAII SPARKLE EYES + ROSY BLUSH OVALS
         for (let s = -1; s <= 1; s += 2) {
-            const wing = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 16), matGrey);
-            wing.scale.set(0.28, 0.78, 1.38);
-            wing.position.set(s * 0.37, 0.46, 0.28);
-            wing.rotation.y = s * 0.16;
-            wing.rotation.x = -0.18;
-            wing.castShadow = true;
-            pigeonGroup.add(wing);
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.115, 24, 24), matKawaiiEye);
+            eye.scale.set(1.0, 1.04, 0.92);
+            eye.position.set(s * 0.165, 0.03, 0.255);
+            headGroup.add(eye);
 
-            // Classic city pigeon dark wing-bar stripes
-            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.18, 0.24), matWingBar);
-            bar.position.set(s * 0.06, -0.02, -0.04);
-            wing.add(bar);
+            // Big bright pure-white top-right starlight catchlight sphere
+            const bigSparkle = new THREE.Mesh(new THREE.SphereGeometry(0.040, 14, 14), matSparkle);
+            bigSparkle.position.set(0.036, 0.042, 0.092);
+            eye.add(bigSparkle);
+
+            // Smaller bottom-left sparkle dot
+            const smallSparkle = new THREE.Mesh(new THREE.SphereGeometry(0.019, 10, 10), matSparkle);
+            smallSparkle.position.set(-0.036, -0.036, 0.096);
+            eye.add(smallSparkle);
+
+            // Tiny soft warm rosy-pink blush oval right beneath each eye
+            const blush = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 12), matBlush);
+            blush.scale.set(1.28, 0.62, 0.45);
+            blush.position.set(s * 0.205, -0.075, 0.255);
+            blush.rotation.y = s * 0.35;
+            headGroup.add(blush);
         }
 
-        // --- LOWER/REAR HALF: Long glossy segmented pink earthworm (9 overlapping segments) ---
-        // Resting cleanly on the ground (y = radius) and curling gracefully backward
-        const wormSpecs = [
-            { r: 0.34, x:  0.00, z:  0.14, sx: 1.00, sy: 0.94, sz: 1.15 },
-            { r: 0.31, x:  0.04, z: -0.12, sx: 0.98, sy: 0.92, sz: 1.14 },
-            { r: 0.29, x:  0.12, z: -0.36, sx: 1.02, sy: 0.94, sz: 1.16, clitellum: true },
-            { r: 0.26, x:  0.20, z: -0.58, sx: 0.98, sy: 0.92, sz: 1.14 },
-            { r: 0.23, x:  0.22, z: -0.78, sx: 0.98, sy: 0.92, sz: 1.14 },
-            { r: 0.20, x:  0.16, z: -0.96, sx: 0.98, sy: 0.92, sz: 1.14 },
-            { r: 0.17, x:  0.05, z: -1.11, sx: 0.98, sy: 0.92, sz: 1.14 },
-            { r: 0.14, x: -0.08, z: -1.23, sx: 0.98, sy: 0.92, sz: 1.12 },
-            { r: 0.10, x: -0.20, z: -1.32, sx: 0.94, sy: 0.90, sz: 1.25 }
+        // Cute small bright golden-orange rounded beak
+        const beakUpper = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.155, 16), matBeak);
+        beakUpper.rotation.x = Math.PI / 2 + 0.06;
+        beakUpper.position.set(0, -0.02, 0.38);
+        headGroup.add(beakUpper);
+
+        const beakTip = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), matBeak);
+        beakTip.scale.set(1.0, 0.85, 1.15);
+        beakTip.position.set(0, -0.025, 0.42);
+        headGroup.add(beakTip);
+
+        // Small cozy tucked round side wings
+        const wingGeo = new THREE.SphereGeometry(0.22, 20, 18);
+        const wingL = new THREE.Mesh(wingGeo, matWing);
+        wingL.scale.set(0.32, 0.78, 1.15);
+        wingL.position.set(0.42, 0.50, -0.04);
+        wingL.rotation.z = -0.15;
+        wingL.castShadow = true;
+
+        const wingR = new THREE.Mesh(wingGeo, matWing);
+        wingR.scale.set(0.32, 0.78, 1.15);
+        wingR.position.set(-0.42, 0.50, -0.04);
+        wingR.rotation.z = 0.15;
+        wingR.castShadow = true;
+
+        pigeonGroup.add(wingL, wingR);
+        pigeonGroup.userData.wingL = wingL;
+        pigeonGroup.userData.wingR = wingR;
+
+        // Cute little fan tail
+        const tailGroup = new THREE.Group();
+        tailGroup.position.set(0, 0.40, -0.44);
+        for (let i = -1; i <= 1; i++) {
+            const feather = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), matWing);
+            feather.scale.set(0.75, 0.22, 1.85);
+            feather.position.set(i * 0.08, 0.04, -0.14);
+            feather.rotation.y = -i * 0.22;
+            feather.rotation.x = 0.28;
+            feather.castShadow = true;
+            tailGroup.add(feather);
+        }
+        pigeonGroup.add(tailGroup);
+        pigeonGroup.userData.tail = tailGroup;
+
+        // Two tiny golden-orange feet standing cleanly on y = 0
+        for (let s = -1; s <= 1; s += 2) {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 10), matFoot);
+            leg.position.set(s * 0.14, 0.09, 0.04);
+            pigeonGroup.add(leg);
+
+            for (let t = -1; t <= 1; t++) {
+                const toe = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), matFoot);
+                toe.scale.set(0.85, 0.55, 2.2);
+                toe.position.set(s * 0.14 + t * 0.036, 0.015, 0.09);
+                toe.rotation.y = t * 0.38;
+                pigeonGroup.add(toe);
+            }
+        }
+    },
+
+    // Helper: Shapeshifter Hidden Pigeon (Wolf -> Dragon -> Cat)
+    createHiddenPigeon: function(pigeonGroup) {
+        // ============================================================
+        // FORM 0: STYLISH MYSTICAL WOLF-PIGEON (visible = true)
+        // ============================================================
+        const formWolf = new THREE.Group();
+        formWolf.visible = true;
+
+        const texWolf = texGen.generateFeather('#475569', '#1e293b');
+        const matWolfBody = new THREE.MeshStandardMaterial({ map: texWolf, color: 0x475569, roughness: 0.85, metalness: 0.08 });
+        const matWolfDark = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.88, metalness: 0.08 });
+        const matWolfSilver = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.78, metalness: 0.1 });
+        const matWolfCyanEye = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            emissive: 0x0284c7,
+            emissiveIntensity: 1.8,
+            roughness: 0.1
+        });
+        const matWolfNose = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.25 });
+
+        const wBody = new THREE.Mesh(new THREE.SphereGeometry(0.38, 24, 20), matWolfBody);
+        wBody.scale.set(0.92, 0.90, 1.38);
+        wBody.position.set(0, 0.54, 0.0);
+        wBody.castShadow = true;
+        formWolf.add(wBody);
+
+        const wRuff = new THREE.Mesh(new THREE.SphereGeometry(0.30, 20, 16), matWolfSilver);
+        wRuff.scale.set(0.96, 0.92, 0.78);
+        wRuff.position.set(0, 0.62, 0.36);
+        formWolf.add(wRuff);
+
+        const wHead = new THREE.Group();
+        wHead.position.set(0, 0.96, 0.46);
+        formWolf.add(wHead);
+
+        const wSkull = new THREE.Mesh(new THREE.SphereGeometry(0.26, 22, 18), matWolfBody);
+        wSkull.scale.set(1.0, 0.94, 1.08);
+        wSkull.castShadow = true;
+        wHead.add(wSkull);
+
+        const wSnout = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.13, 0.32), matWolfDark);
+        wSnout.position.set(0, -0.02, 0.26);
+        wHead.add(wSnout);
+
+        const wJaw = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.26), matWolfSilver);
+        wJaw.position.set(0, -0.10, 0.23);
+        wHead.add(wJaw);
+
+        const wNose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), matWolfNose);
+        wNose.position.set(0, 0.01, 0.42);
+        wHead.add(wNose);
+
+        for (let s = -1; s <= 1; s += 2) {
+            const wEar = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 10), matWolfDark);
+            wEar.position.set(s * 0.15, 0.27, -0.02);
+            wEar.rotation.z = -s * 0.18;
+            wEar.castShadow = true;
+            wHead.add(wEar);
+
+            const wEarIn = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 8), matWolfSilver);
+            wEarIn.position.set(0, -0.02, 0.04);
+            wEar.add(wEarIn);
+
+            const wEye = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 14), matWolfCyanEye);
+            wEye.position.set(s * 0.13, 0.05, 0.19);
+            wHead.add(wEye);
+        }
+
+        // Fluffy mystical wolf tail
+        const wTail = new THREE.Group();
+        wTail.position.set(0, 0.56, -0.48);
+        const wTailBase = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.62, 14), matWolfBody);
+        wTailBase.rotation.x = -Math.PI / 2.6;
+        wTailBase.position.set(0, 0.14, -0.22);
+        wTailBase.castShadow = true;
+        wTail.add(wTailBase);
+
+        const wTailTip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), matWolfSilver);
+        wTailTip.scale.set(0.9, 0.9, 1.3);
+        wTailTip.position.set(0, 0.28, -0.44);
+        wTail.add(wTailTip);
+        formWolf.add(wTail);
+
+        // 4 grounded wolf paws standing cleanly on y = 0
+        const wolfPaws = [[0.21, 0.28], [-0.21, 0.28], [0.21, -0.28], [-0.21, -0.28]];
+        for (let i = 0; i < wolfPaws.length; i++) {
+            const lx = wolfPaws[i][0];
+            const lz = wolfPaws[i][1];
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.062, 0.42, 12), matWolfDark);
+            leg.position.set(lx, 0.22, lz);
+            leg.castShadow = true;
+            formWolf.add(leg);
+
+            const paw = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 10), matWolfSilver);
+            paw.scale.set(1.0, 0.52, 1.25);
+            paw.position.set(lx, 0.042, lz + 0.03);
+            formWolf.add(paw);
+        }
+
+        // ============================================================
+        // FORM 1: COOL FIERCE MINI DRAGON (visible = false)
+        // ============================================================
+        const formDragon = new THREE.Group();
+        formDragon.visible = false;
+
+        const texDrag = texGen.generateScale('#991b1b', '#4c1d95', false);
+        const matDragBody = new THREE.MeshStandardMaterial({
+            map: texDrag,
+            color: 0x991b1b,
+            roughness: 0.45,
+            metalness: 0.35
+        });
+        const matDragViolet = new THREE.MeshStandardMaterial({
+            color: 0x4c1d95,
+            roughness: 0.48,
+            metalness: 0.35
+        });
+        const matDragMem = new THREE.MeshStandardMaterial({
+            color: 0x7f1d1d,
+            emissive: 0x450a0a,
+            emissiveIntensity: 0.35,
+            roughness: 0.55,
+            side: THREE.DoubleSide
+        });
+        const matDragHorn = new THREE.MeshStandardMaterial({
+            color: 0xfacc15,
+            roughness: 0.25,
+            metalness: 0.72
+        });
+        const matDragEye = new THREE.MeshStandardMaterial({
+            color: 0xf59e0b,
+            emissive: 0xd97706,
+            emissiveIntensity: 1.9,
+            roughness: 0.1
+        });
+
+        const dBody = new THREE.Mesh(new THREE.SphereGeometry(0.40, 24, 20), matDragBody);
+        dBody.scale.set(0.90, 0.94, 1.38);
+        dBody.position.set(0, 0.56, 0.0);
+        dBody.castShadow = true;
+        formDragon.add(dBody);
+
+        const dBelly = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 16), matDragHorn);
+        dBelly.scale.set(0.82, 0.72, 1.22);
+        dBelly.position.set(0, 0.44, 0.08);
+        formDragon.add(dBelly);
+
+        const dNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.40, 16), matDragBody);
+        dNeck.position.set(0, 0.84, 0.38);
+        dNeck.rotation.x = 0.35;
+        dNeck.castShadow = true;
+        formDragon.add(dNeck);
+
+        const dHead = new THREE.Group();
+        dHead.position.set(0, 1.06, 0.52);
+        formDragon.add(dHead);
+
+        const dSkull = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 18), matDragBody);
+        dSkull.scale.set(0.95, 0.90, 1.15);
+        dSkull.castShadow = true;
+        dHead.add(dSkull);
+
+        const dSnout = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.28), matDragViolet);
+        dSnout.position.set(0, -0.02, 0.24);
+        dHead.add(dSnout);
+
+        for (let s = -1; s <= 1; s += 2) {
+            // Curved golden dragon horns
+            const hBase = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.24, 10), matDragHorn);
+            hBase.position.set(s * 0.12, 0.22, -0.05);
+            hBase.rotation.x = -0.52;
+            hBase.rotation.z = -s * 0.25;
+            dHead.add(hBase);
+
+            const hTip = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.18, 10), matDragHorn);
+            hTip.position.set(s * 0.18, 0.34, -0.17);
+            hTip.rotation.x = -0.88;
+            hTip.rotation.z = -s * 0.35;
+            dHead.add(hTip);
+
+            // Glowing amber dragon eyes
+            const dEye = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 14), matDragEye);
+            dEye.position.set(s * 0.14, 0.05, 0.16);
+            dHead.add(dEye);
+        }
+
+        // Sculpted bat-dragon wings via createDragonWing
+        const dWingL = this.createDragonWing(1, matDragMem, matDragViolet, 0.92);
+        dWingL.position.set(0.30, 0.72, -0.04);
+        const dWingR = this.createDragonWing(-1, matDragMem, matDragViolet, 0.92);
+        dWingR.position.set(-0.30, 0.72, -0.04);
+        formDragon.add(dWingL, dWingR);
+
+        // Barbed dragon tail
+        const dTail = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.92, 14), matDragBody);
+        dTail.rotation.x = -Math.PI / 2 + 0.15;
+        dTail.position.set(0, 0.46, -0.82);
+        dTail.castShadow = true;
+        formDragon.add(dTail);
+
+        const dBarb = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 4), matDragHorn);
+        dBarb.rotation.x = -Math.PI / 2;
+        dBarb.position.set(0, 0.40, -1.32);
+        formDragon.add(dBarb);
+
+        // Grounded clawed dragon feet on y = 0
+        for (let s = -1; s <= 1; s += 2) {
+            const dLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.34, 12), matDragViolet);
+            dLeg.position.set(s * 0.20, 0.19, 0.02);
+            dLeg.castShadow = true;
+            formDragon.add(dLeg);
+
+            const dFoot = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), matDragViolet);
+            dFoot.scale.set(1.05, 0.48, 1.35);
+            dFoot.position.set(s * 0.20, 0.04, 0.08);
+            formDragon.add(dFoot);
+
+            for (let c = -1; c <= 1; c++) {
+                const claw = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.07, 6), matDragHorn);
+                claw.rotation.x = Math.PI / 2;
+                claw.position.set(s * 0.20 + c * 0.04, 0.024, 0.20);
+                formDragon.add(claw);
+            }
+        }
+
+        // ============================================================
+        // FORM 2: ADORABLE SLEEK MYSTIC CAT-PIGEON (visible = false)
+        // ============================================================
+        const formCat = new THREE.Group();
+        formCat.visible = false;
+
+        const matCatCoat = new THREE.MeshStandardMaterial({
+            color: 0x312e81,
+            roughness: 0.78,
+            metalness: 0.10
+        });
+        const matCatCream = new THREE.MeshStandardMaterial({
+            color: 0xfef3c7,
+            roughness: 0.85,
+            metalness: 0.04
+        });
+        const matCatPink = new THREE.MeshStandardMaterial({
+            color: 0xf472b6,
+            roughness: 0.65
+        });
+        const matCatEye = new THREE.MeshStandardMaterial({
+            color: 0x10b981,
+            emissive: 0x059669,
+            emissiveIntensity: 1.7,
+            roughness: 0.08
+        });
+        const matWhisker = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+
+        const cBody = new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 20), matCatCoat);
+        cBody.scale.set(0.88, 0.88, 1.36);
+        cBody.position.set(0, 0.48, 0.0);
+        cBody.castShadow = true;
+        formCat.add(cBody);
+
+        const cChest = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 16), matCatCream);
+        cChest.scale.set(0.92, 0.90, 0.82);
+        cChest.position.set(0, 0.50, 0.30);
+        formCat.add(cChest);
+
+        const cHead = new THREE.Group();
+        cHead.position.set(0, 0.88, 0.38);
+        formCat.add(cHead);
+
+        const cSkull = new THREE.Mesh(new THREE.SphereGeometry(0.27, 24, 20), matCatCoat);
+        cSkull.scale.set(1.06, 0.94, 0.98);
+        cSkull.castShadow = true;
+        cHead.add(cSkull);
+
+        // Cream cat muzzle puffs
+        for (let s = -1; s <= 1; s += 2) {
+            const cMuzzle = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), matCatCream);
+            cMuzzle.position.set(s * 0.06, -0.06, 0.23);
+            cHead.add(cMuzzle);
+
+            // Pointed pink-lined cat ears
+            const cEar = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.22, 10), matCatCoat);
+            cEar.position.set(s * 0.16, 0.24, 0.0);
+            cEar.rotation.z = -s * 0.24;
+            cEar.castShadow = true;
+            cHead.add(cEar);
+
+            const cEarPink = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.15, 8), matCatPink);
+            cEarPink.position.set(0, -0.02, 0.036);
+            cEar.add(cEarPink);
+
+            // Glowing emerald cat eyes
+            const cEye = new THREE.Mesh(new THREE.SphereGeometry(0.054, 16, 16), matCatEye);
+            cEye.scale.set(1.0, 1.05, 0.85);
+            cEye.position.set(s * 0.125, 0.03, 0.22);
+            cHead.add(cEye);
+
+            // 3 cute whiskers per side
+            for (let w = -1; w <= 1; w++) {
+                const whisker = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.004, 0.22, 6), matWhisker);
+                whisker.rotation.z = Math.PI / 2 + s * w * 0.16;
+                whisker.rotation.y = -s * 0.18;
+                whisker.position.set(s * 0.18, -0.055 + w * 0.022, 0.22);
+                cHead.add(whisker);
+            }
+        }
+
+        // Tiny pink cat nose
+        const cNose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), matCatPink);
+        cNose.scale.set(1.15, 0.85, 0.8);
+        cNose.position.set(0, -0.03, 0.275);
+        cHead.add(cNose);
+
+        // Graceful curling cat tail
+        const catTailPts = [
+            [0, 0.52, -0.44, 0.055],
+            [0, 0.64, -0.56, 0.052],
+            [0, 0.80, -0.60, 0.048],
+            [0, 0.94, -0.54, 0.045],
+            [0, 1.00, -0.44, 0.044]
         ];
-
-        for (let i = 0; i < wormSpecs.length; i++) {
-            const sp = wormSpecs[i];
-            const segMat = sp.clitellum ? matClitellum : matWorm;
-            const seg = new THREE.Mesh(new THREE.SphereGeometry(sp.r, 22, 18), segMat);
-            seg.scale.set(sp.sx, sp.sy, sp.sz);
-            seg.position.set(sp.x, sp.r * sp.sy, sp.z);
-            seg.castShadow = true;
-            pigeonGroup.add(seg);
+        for (let i = 0; i < catTailPts.length; i++) {
+            const tp = catTailPts[i];
+            const segMat = (i === catTailPts.length - 1) ? matCatCream : matCatCoat;
+            const tSeg = new THREE.Mesh(new THREE.SphereGeometry(tp[3], 12, 10), segMat);
+            tSeg.scale.set(1.0, 1.25, 1.25);
+            tSeg.position.set(tp[0], tp[1], tp[2]);
+            tSeg.castShadow = true;
+            formCat.add(tSeg);
         }
+
+        // 4 grounded cream-tipped cat paws on y = 0
+        const catPaws = [[0.18, 0.26], [-0.18, 0.26], [0.18, -0.26], [-0.18, -0.26]];
+        for (let i = 0; i < catPaws.length; i++) {
+            const lx = catPaws[i][0];
+            const lz = catPaws[i][1];
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.052, 0.36, 12), matCatCoat);
+            leg.position.set(lx, 0.19, lz);
+            leg.castShadow = true;
+            formCat.add(leg);
+
+            const paw = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), matCatCream);
+            paw.scale.set(1.0, 0.55, 1.22);
+            paw.position.set(lx, 0.036, lz + 0.02);
+            formCat.add(paw);
+        }
+
+        pigeonGroup.add(formWolf, formDragon, formCat);
+
+        pigeonGroup.userData.isHiddenPigeon = true;
+        pigeonGroup.userData.morphForms = [formWolf, formDragon, formCat];
+        pigeonGroup.userData.morphNames = ['🐺 Wolf Form!', '🐉 Dragon Form!', '🐱 Cat Form!'];
+        pigeonGroup.userData.morphIndex = 0;
+    },
+
+    // Terrifying 3D tall pitch-black gaunt shadow entity (~3.6 units tall, grounded at y = 0)
+    // Stands in the corners of the 3D Pigeon World with one huge glowing crimson eye tracking the camera
+    createDarkFigure3D: function() {
+        const group = new THREE.Group();
+
+        const matShadow = new THREE.MeshStandardMaterial({
+            color: 0x020203,
+            roughness: 0.98,
+            metalness: 0.0
+        });
+        const matSclera = new THREE.MeshStandardMaterial({
+            color: 0xfee2e2,
+            emissive: 0x7f1d1d,
+            emissiveIntensity: 0.6,
+            roughness: 0.22
+        });
+        const matIris = new THREE.MeshStandardMaterial({
+            color: 0xef4444,
+            emissive: 0xdc2626,
+            emissiveIntensity: 1.5,
+            roughness: 0.18
+        });
+        const matPupil = new THREE.MeshBasicMaterial({ color: 0x000000 });
+
+        // Wispy tapered cloak-like lower body grounded at y = 0
+        const cloakBase = new THREE.Mesh(new THREE.ConeGeometry(0.76, 1.95, 18), matShadow);
+        cloakBase.position.set(0, 0.975, 0);
+        cloakBase.castShadow = true;
+        group.add(cloakBase);
+
+        // Eerie wispy shadow tendrils around the bottom hem (resting on y = 0)
+        for (let i = 0; i < 8; i++) {
+            const angle = (i / 8) * Math.PI * 2;
+            const tendril = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.85, 8), matShadow);
+            tendril.position.set(Math.cos(angle) * 0.56, 0.36, Math.sin(angle) * 0.56);
+            tendril.rotation.z = -Math.cos(angle) * 0.28;
+            tendril.rotation.x = Math.sin(angle) * 0.28;
+            group.add(tendril);
+        }
+
+        // Tall gaunt hunched torso
+        const lowerTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 0.95, 14), matShadow);
+        lowerTorso.position.set(0, 1.92, 0.02);
+        lowerTorso.rotation.x = 0.08;
+        lowerTorso.castShadow = true;
+        group.add(lowerTorso);
+
+        const upperTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.22, 0.72, 14), matShadow);
+        upperTorso.position.set(0, 2.52, 0.09);
+        upperTorso.rotation.x = 0.18;
+        upperTorso.castShadow = true;
+        group.add(upperTorso);
+
+        // Eerie elongated drooping shoulders
+        const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 14), matShadow);
+        shoulders.scale.set(1.48, 0.46, 0.68);
+        shoulders.position.set(0, 2.74, 0.10);
+        shoulders.castShadow = true;
+        group.add(shoulders);
+
+        // Two long thin creepy arms hanging down with 3 long clawed shadow fingers each
+        for (let s = -1; s <= 1; s += 2) {
+            const armGroup = new THREE.Group();
+            armGroup.position.set(s * 0.56, 2.68, 0.10);
+
+            const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.052, 1.02, 10), matShadow);
+            upperArm.position.set(s * 0.06, -0.50, 0.04);
+            upperArm.rotation.z = s * 0.10;
+            upperArm.rotation.x = -0.06;
+            upperArm.castShadow = true;
+            armGroup.add(upperArm);
+
+            const foreArm = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.036, 0.96, 10), matShadow);
+            foreArm.position.set(s * 0.08, -1.44, 0.14);
+            foreArm.rotation.x = -0.14;
+            foreArm.castShadow = true;
+            armGroup.add(foreArm);
+
+            // 3 long clawed shadow fingers hanging from each hand
+            for (let f = -1; f <= 1; f++) {
+                const claw = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.36, 6), matShadow);
+                claw.rotation.x = Math.PI - 0.12;
+                claw.rotation.z = f * 0.18;
+                claw.position.set(s * 0.08 + f * 0.042, -2.06, 0.21);
+                armGroup.add(claw);
+            }
+
+            group.add(armGroup);
+        }
+
+        // Gaunt hunched neck
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.34, 12), matShadow);
+        neck.position.set(0, 2.94, 0.16);
+        neck.rotation.x = 0.24;
+        group.add(neck);
+
+        // Eerie elongated dark shadow head (top reaches ~3.58 units)
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 3.22, 0.20);
+        group.add(headGroup);
+
+        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 18), matShadow);
+        skull.scale.set(0.86, 1.38, 0.92);
+        skull.castShadow = true;
+        headGroup.add(skull);
+
+        // ONE HUGE SCARY GLOWING EYE in the center of its shadowed face
+        const eyeGroup = new THREE.Group();
+        eyeGroup.position.set(0, 0.04, 0.21);
+        headGroup.add(eyeGroup);
+
+        // Pale eerie bloodshot sclera
+        const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.155, 24, 24), matSclera);
+        sclera.scale.set(1.06, 0.94, 0.65);
+        eyeGroup.add(sclera);
+
+        // Glowing crimson-red iris ring
+        const iris = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.024, 12, 24), matIris);
+        iris.position.set(0, 0, 0.095);
+        eyeGroup.add(iris);
+
+        // Inner crimson iris disc
+        const irisCore = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 14), matIris);
+        irisCore.scale.set(1.0, 1.0, 0.32);
+        irisCore.position.set(0, 0, 0.092);
+        eyeGroup.add(irisCore);
+
+        // Tiny unhinged pitch-black vertical/pinprick pupil staring straight out
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 14), matPupil);
+        pupil.scale.set(0.55, 1.45, 0.55);
+        pupil.position.set(0, 0, 0.112);
+        eyeGroup.add(pupil);
+
+        group.userData.scaryEye = eyeGroup;
+        group.userData.head = headGroup;
+
+        return group;
     },
 
     // Helper: HALF WOLF, HALF ORCA hybrid for 'worca'
@@ -1808,6 +2468,14 @@ const pigeonBuilder = {
         // Dedicated showstopper builders
         if (type === 'worm') {
             this.createSigeonWorm(pigeonGroup);
+            return pigeonGroup;
+        }
+        if (type === 'friend') {
+            this.createCuteBlackbird(pigeonGroup);
+            return pigeonGroup;
+        }
+        if (type === 'hidden_pigeon') {
+            this.createHiddenPigeon(pigeonGroup);
             return pigeonGroup;
         }
         if (type === 'worca') {
