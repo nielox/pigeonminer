@@ -395,10 +395,6 @@ const game = {
         return data.chance;
     },
 
-    getEffectiveMissWeight: function() {
-        return 0;
-    },
-
     getTotalWeight: function() {
         let total = 0;
         for (const k in PIGEON_TYPES) {

@@ -789,7 +789,7 @@ const ui = {
         this.openModal('modal-unlocked');
     },
 
-    showUnlockModalMulti: function(types, amount, emptyCount = 0) {
+    showUnlockModalMulti: function(types, amount) {
         const safeTypes = Array.isArray(types) ? types : [];
         const namesContainer = document.getElementById('unlocked-multi-names');
         if (namesContainer) namesContainer.innerHTML = '';
@@ -797,26 +797,7 @@ const ui = {
         const titleEl = document.getElementById('unlocked-multi-title-post');
         const previewContainer = document.getElementById('preview-multi-container');
 
-        if (safeTypes.length === 0) {
-            if (titleEl) titleEl.innerText = `💨 All ${ui.formatNumber(amount)} Boxes Were Empty!`;
-            if (namesContainer) {
-                namesContainer.innerHTML = `<div style="width:100%; text-align:center; line-height:1.6;">
-                    <span style="color:#94a3b8; font-size:0.95rem;">Empty Boxes: ${ui.formatNumber(emptyCount || amount)}</span><br>
-                    <span style="color:#64748b; font-size:0.8rem;">(+5% bread crumb refund — keep trying!)</span>
-                </div>`;
-            }
-            if (previewContainer) {
-                previewContainer.innerHTML = `<div style="width:100%; text-align:center; padding:18px 0; color:#94a3b8;">
-                    <div style="font-size:3rem; opacity:0.65;">💨</div>
-                    <div style="font-size:0.85rem; margin-top:6px;">No pigeons pulled this time!</div>
-                </div>`;
-            }
-            this.openModal('modal-unlocked-multi');
-            return;
-        }
-
-        const totalWon = Math.max(safeTypes.length, amount - (emptyCount || 0));
-        if (titleEl) titleEl.innerText = `${ui.formatNumber(totalWon)}x Pigeons Unlocked!`;
+        if (titleEl) titleEl.innerText = `${ui.formatNumber(amount)}x Pigeons Unlocked!`;
 
         const counts = { ultimate: 0, silent: 0, secret: 0, mythic: 0, legendary: 0, epic: 0, rare: 0, common: 0 };
         safeTypes.forEach(function(t) {
@@ -831,8 +812,7 @@ const ui = {
         if (counts.legendary > 0) summaryHTML += `<span class="rarity-legendary">Legendary: ${ui.formatNumber(counts.legendary)}</span><br>`;
         if (counts.epic > 0) summaryHTML += `<span class="rarity-epic">Epic: ${ui.formatNumber(counts.epic)}</span><br>`;
         if (counts.rare > 0) summaryHTML += `<span class="rarity-rare">Rare: ${ui.formatNumber(counts.rare)}</span><br>`;
-        if (counts.common > 0) summaryHTML += `<span class="rarity-common">Common: ${ui.formatNumber(counts.common)}</span><br>`;
-        if (emptyCount > 0) summaryHTML += `<span style="color:#94a3b8; font-size:0.85rem;">💨 Empty Boxes: ${ui.formatNumber(emptyCount)}</span>`;
+        if (counts.common > 0) summaryHTML += `<span class="rarity-common">Common: ${ui.formatNumber(counts.common)}</span>`;
         summaryHTML += `</div>`;
         if (namesContainer) namesContainer.innerHTML = summaryHTML;
 

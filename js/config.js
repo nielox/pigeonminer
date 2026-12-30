@@ -23,8 +23,6 @@ const RARITY_MULTIPLIERS = {
     ultimate: 1000000
 };
 
-const BOX_MISS_WEIGHT = 0;
-
 const SLOT_COSTS = [
     0, 1e6, 5e6, 2.5e7, 1e8, 5e8, 2.5e9, 1e10, 5e10, 2.5e11,
     1e12, 5e12, 2.5e13, 1e14, 5e14, 2.5e15, 1e16, 5e16, 2.5e17, 1e18
