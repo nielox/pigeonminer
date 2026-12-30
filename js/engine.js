@@ -54,6 +54,10 @@ const engine = {
     colossalDragon: null,
     colossalState: null,
 
+    // 3D Oma Chi Hi Spider Stalker & Chase state
+    omaChiMesh: null,
+    omaChiState: null,
+
     // Active Dancing, Pooping & Exploding Niels instances
     activeNiels: [],
 
@@ -311,7 +315,7 @@ const engine = {
         }
 
         p.userData.rotationSpeed = 0;
-        const roll = Math.random() * 127.7;
+        const roll = Math.random() * 132.7;
         if (roll < 0.1) {
             // 0.1% chance: Unlock Hidden Pigeon!
             if (typeof game !== 'undefined' && typeof game.unlockHiddenPigeon === 'function') {
@@ -336,20 +340,23 @@ const engine = {
                 ui.triggerSigeonWorm();
             }
         } else if (roll < 7.7) {
+            // 5% chance: Oma Chi Hi Spider Chase & Jumpscare!
+            this.startOmaChiEvent();
+        } else if (roll < 12.7) {
             // 5% chance: Worm Sigeon takes pigeon underground!
             this.spawnWormSigeonAbduction(p, clientX, clientY);
-        } else if (roll < 12.7) {
+        } else if (roll < 17.7) {
             // 5% chance: Very scary pigeon face jumpscare
             if (typeof ui !== 'undefined' && typeof ui.triggerScaryJumpscare === 'function') {
                 ui.triggerScaryJumpscare();
             }
-        } else if (roll < 32.7) {
+        } else if (roll < 37.7) {
             // 20% chance: Sky-Poop & Explode Niels!
             this.spawnDancingNiels(p, clientX, clientY);
-        } else if (roll < 52.7) {
+        } else if (roll < 57.7) {
             // 20% chance: Pigeon poops!
             this.spawnPigeonPoop(p, clientX, clientY);
-        } else if (roll < 77.7) {
+        } else if (roll < 82.7) {
             // 25% chance: Jumpscare with this pigeon's face
             if (typeof ui !== 'undefined' && typeof ui.triggerPigeonJumpscare === 'function') {
                 ui.triggerPigeonJumpscare(p.userData.type || 'base');
@@ -1867,11 +1874,143 @@ const engine = {
             }
         }
 
-        // 3D Scary Black Figure update & Pitch-Black Fog World Transformation blend
-        const targetDarkBlend = this.darkFigureActive ? 1 : 0;
+        // 3D Scary Black Figure & Oma Chi update + Pitch-Black Fog World Transformation blend
+        const targetDarkBlend = (this.darkFigureActive || !!this.omaChiState) ? 1 : 0;
         this.darkWorldBlend += (targetDarkBlend - this.darkWorldBlend) * Math.min(1, delta * 2.4);
-        if (!this.darkFigureActive && this.darkWorldBlend < 0.002) {
+        if (!this.darkFigureActive && !this.omaChiState && this.darkWorldBlend < 0.002) {
             this.darkWorldBlend = 0;
+        }
+
+        // 3D Oma Chi Hi Spider Stalker & Chase animation loop
+        if (this.omaChiState && this.omaChiMesh) {
+            const st = this.omaChiState;
+            const mesh = this.omaChiMesh;
+            const ud = mesh.userData || {};
+            st.timer += delta;
+
+            // Always face the camera horizontally
+            if (this.camera) {
+                mesh.rotation.y = Math.atan2(
+                    this.camera.position.x - mesh.position.x,
+                    this.camera.position.z - mesh.position.z
+                );
+            }
+
+            if (st.timer < 2.2) {
+                // Phase 1: 'stand' (0s - 2.2s) - stands eerily in the corner with subtle creepy head/body twitching
+                st.phase = 'stand';
+                const twitch = (Math.sin(time * 27) > 0.84) ? (Math.sin(time * 63) * 0.24) : 0;
+                mesh.rotation.z = Math.sin(time * 3.2) * 0.03 + twitch * 0.35;
+                mesh.position.y = Math.sin(time * 2.1) * 0.03;
+                if (ud.head) {
+                    ud.head.rotation.z = Math.sin(time * 4.5) * 0.08 + twitch;
+                    ud.head.rotation.y = Math.sin(time * 19) * 0.04;
+                }
+                if (ud.armL) ud.armL.rotation.x = Math.sin(time * 5.2) * 0.08;
+                if (ud.armR) ud.armR.rotation.x = -Math.sin(time * 5.2) * 0.08;
+            } else if (st.timer < 3.3) {
+                // Phase 2: 'grow_legs' (2.2s - 3.3s) - 8 spider legs burst out and lift her upward
+                if (st.phase === 'stand') {
+                    st.phase = 'grow_legs';
+                    if (ud.spiderLegGroup) {
+                        ud.spiderLegGroup.visible = true;
+                    }
+                    if (typeof sfx !== 'undefined' && sfx && typeof sfx.playSpiderGrow === 'function') {
+                        sfx.playSpiderGrow();
+                    }
+                    this.shakeIntensity = Math.max(this.shakeIntensity, 0.75);
+                }
+
+                const p = Math.min(1, (st.timer - 2.2) / 1.1);
+                const easeOut = 1 - Math.pow(1 - p, 3);
+                const legScale = 0.01 + 0.99 * easeOut;
+
+                if (ud.spiderLegGroup) {
+                    ud.spiderLegGroup.scale.setScalar(legScale);
+                }
+                mesh.position.y = 0.75 * easeOut;
+                mesh.rotation.z = Math.sin(time * 26) * 0.07;
+
+                if (ud.head) {
+                    ud.head.rotation.z = Math.sin(time * 22) * 0.14;
+                    ud.head.rotation.x = -0.10 * easeOut;
+                }
+                if (ud.armL) ud.armL.rotation.z = 0.45 * easeOut + Math.sin(time * 16) * 0.12;
+                if (ud.armR) ud.armR.rotation.z = -0.45 * easeOut - Math.sin(time * 16) * 0.12;
+
+                if (ud.spiderLegs && ud.spiderLegs.length > 0) {
+                    for (let i = 0; i < ud.spiderLegs.length; i++) {
+                        const leg = ud.spiderLegs[i];
+                        const phaseOff = leg.idx * 0.9 + (leg.side > 0 ? 0 : Math.PI);
+                        leg.pivot.rotation.z = leg.side * (0.28 * (1 - p) + Math.sin(time * 14 + phaseOff) * 0.18);
+                        leg.pivot.rotation.y = (leg.baseRotY || 0) + Math.cos(time * 12 + phaseOff) * 0.14;
+                    }
+                }
+                this.shakeIntensity = Math.max(this.shakeIntensity, 0.45 + p * 0.35);
+            } else if (st.timer < 4.15) {
+                // Phase 3: 'charge' (3.3s - 4.15s) - brutally fast exponential spider lunge into the camera lens!
+                if (st.phase !== 'charge') {
+                    st.phase = 'charge';
+                    st.skitterTimer = 0.16; // Trigger immediate skitter burst
+                    if (ud.spiderLegGroup) {
+                        ud.spiderLegGroup.visible = true;
+                        ud.spiderLegGroup.scale.setScalar(1.0);
+                    }
+                }
+
+                const p = Math.min(1, (st.timer - 3.3) / 0.85);
+                const ease = p * p;
+
+                if (this.camera) {
+                    mesh.position.x = st.startPos.x + (this.camera.position.x - st.startPos.x) * ease;
+                    mesh.position.z = st.startPos.z + (this.camera.position.z - st.startPos.z) * ease;
+                    const targetY = Math.max(0.75, this.camera.position.y - 2.35);
+                    mesh.position.y = 0.75 + (targetY - 0.75) * ease + Math.abs(Math.sin(time * 34)) * 0.14;
+                }
+
+                mesh.rotation.z = Math.sin(time * 38) * 0.12;
+                if (ud.head) {
+                    ud.head.rotation.z = Math.sin(time * 42) * 0.16;
+                }
+
+                if (ud.spiderLegs && ud.spiderLegs.length > 0) {
+                    for (let i = 0; i < ud.spiderLegs.length; i++) {
+                        const leg = ud.spiderLegs[i];
+                        const alt = ((leg.idx + (leg.side > 0 ? 0 : 1)) % 2 === 0) ? 1 : -1;
+                        const wave = Math.sin(time * 42 + leg.idx * 1.15) * alt;
+                        const cosWave = Math.cos(time * 42 + leg.idx * 1.15) * alt;
+                        leg.pivot.rotation.z = leg.side * (0.18 + wave * 0.52);
+                        leg.pivot.rotation.y = (leg.baseRotY || 0) + cosWave * 0.42;
+                    }
+                }
+
+                st.skitterTimer += delta;
+                if (st.skitterTimer >= 0.16) {
+                    st.skitterTimer -= 0.16;
+                    if (typeof sfx !== 'undefined' && sfx && typeof sfx.playSpiderSkitter === 'function') {
+                        sfx.playSpiderSkitter();
+                    }
+                }
+
+                this.shakeIntensity = Math.max(this.shakeIntensity, 0.8 + p * 1.0);
+            } else {
+                // At >= 4.15s: Cleanup & trigger Oma Chi Jumpscare!
+                this.scene.remove(mesh);
+                this.disposeHierarchy(mesh);
+                this.omaChiMesh = null;
+                this.omaChiState = null;
+
+                if (!this.darkFigureActive) {
+                    const vig = document.getElementById('horror-vignette');
+                    if (vig) vig.classList.remove('active');
+                    if (typeof sfx !== 'undefined' && sfx && typeof sfx.setMusicMood === 'function') {
+                        sfx.setMusicMood('happy');
+                    }
+                }
+                if (typeof ui !== 'undefined' && typeof ui.triggerOmaChiJumpscare === 'function') {
+                    ui.triggerOmaChiJumpscare();
+                }
+            }
         }
 
         if (this.darkFigureActive) {
@@ -2884,16 +3023,60 @@ const engine = {
             this.darkFigure3D.visible = false;
         }
         this.darkFigureActive = false;
-        const vig = document.getElementById('horror-vignette');
-        if (vig) vig.classList.remove('active');
-        if (typeof sfx !== 'undefined' && sfx && typeof sfx.setMusicMood === 'function') {
-            sfx.setMusicMood('happy');
+        if (!this.omaChiState) {
+            const vig = document.getElementById('horror-vignette');
+            if (vig) vig.classList.remove('active');
+            if (typeof sfx !== 'undefined' && sfx && typeof sfx.setMusicMood === 'function') {
+                sfx.setMusicMood('happy');
+            }
         }
         if (triggerFinaleJumpscare === true) {
             if (typeof ui !== 'undefined' && typeof ui.triggerDarkFigureJumpscare === 'function') {
                 ui.triggerDarkFigureJumpscare();
             }
         }
+    },
+
+    startOmaChiEvent: function () {
+        if (this.omaChiState || !this.scene) return;
+        if (typeof pigeonBuilder === 'undefined' || typeof pigeonBuilder.createOmaChiSpider !== 'function') return;
+
+        this.omaChiMesh = pigeonBuilder.createOmaChiSpider();
+        const isLeft = Math.random() < 0.5;
+        const posX = isLeft ? -6.8 : 6.8;
+        const posZ = -5.8;
+        this.omaChiMesh.position.set(posX, 0, posZ);
+
+        if (this.camera) {
+            this.omaChiMesh.rotation.y = Math.atan2(
+                this.camera.position.x - posX,
+                this.camera.position.z - posZ
+            );
+        }
+
+        this.scene.add(this.omaChiMesh);
+
+        this.omaChiState = {
+            phase: 'stand',
+            timer: 0,
+            startPos: this.omaChiMesh.position.clone(),
+            skitterTimer: 0
+        };
+
+        const vig = document.getElementById('horror-vignette');
+        if (vig) vig.classList.add('active');
+
+        if (typeof sfx !== 'undefined' && sfx) {
+            if (typeof sfx.setMusicMood === 'function') sfx.setMusicMood('horror');
+            if (typeof sfx.playOmaChiVoice === 'function') sfx.playOmaChiVoice();
+        }
+        if (typeof ui !== 'undefined' && typeof ui.showOmaChiText === 'function') {
+            ui.showOmaChiText();
+        }
+        if (typeof controller !== 'undefined' && typeof controller.pulseEvent === 'function') {
+            controller.pulseEvent('horror');
+        }
+        this.shakeIntensity = Math.max(this.shakeIntensity, 0.6);
     },
 
     spawnColossalBlackDragonSnatch: function () {

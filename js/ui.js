@@ -7,6 +7,8 @@ const ui = {
     _darkFigureJumpscareTimer: null,
     _sigeonWormTimer: null,
     _helloNielsTimer: null,
+    _omachiTextTimer: null,
+    _omachiJumpscareTimer: null,
     noClickingActive: false,
     noClickingStrikes: 0,
     _noClickingTimer: null,
@@ -378,6 +380,41 @@ const ui = {
         }
         if (typeof engine !== 'undefined') {
             engine.shakeIntensity = Math.max(engine.shakeIntensity || 0, 0.8);
+        }
+    },
+
+    showOmaChiText: function() {
+        const overlay = document.getElementById('omachi-text-overlay');
+        if (overlay) {
+            overlay.classList.remove('active');
+            void overlay.offsetWidth;
+            overlay.classList.add('active');
+            if (this._omachiTextTimer) clearTimeout(this._omachiTextTimer);
+            this._omachiTextTimer = setTimeout(function() {
+                overlay.classList.remove('active');
+            }, 2800);
+        }
+    },
+
+    triggerOmaChiJumpscare: function() {
+        const overlay = document.getElementById('jumpscare-omachi-overlay');
+        if (overlay) {
+            overlay.classList.remove('active');
+            void overlay.offsetWidth;
+            overlay.classList.add('active');
+            if (this._omachiJumpscareTimer) clearTimeout(this._omachiJumpscareTimer);
+            this._omachiJumpscareTimer = setTimeout(function() {
+                overlay.classList.remove('active');
+            }, 1550);
+        }
+        if (typeof sfx !== 'undefined' && typeof sfx.playOmaChiJumpscare === 'function') {
+            sfx.playOmaChiJumpscare();
+        }
+        if (typeof controller !== 'undefined' && controller.pulseEvent) {
+            controller.pulseEvent('jumpscare');
+        }
+        if (typeof engine !== 'undefined') {
+            engine.shakeIntensity = Math.max(engine.shakeIntensity || 0, 2.6);
         }
     },
 
@@ -910,7 +947,8 @@ window.onload = function() {
         'assets/scary-pigeon.png',
         'assets/black-dragon-warning.png',
         'assets/hello-niels-creature.png',
-        'assets/sigeon-worm.png'
+        'assets/sigeon-worm.png',
+        'assets/omachi-face.png'
     ].forEach(function(src) {
         const img = new Image();
         img.src = src;

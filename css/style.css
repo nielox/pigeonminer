@@ -562,6 +562,154 @@ button,
     100% { clip-path: inset(22% 0 54% 0); transform: translate(6px, -2px); }
 }
 
+/* 2e. Oma Chi Hi Blood-Red Glitch Text & Finale Jumpscare Overlays */
+#omachi-text-overlay {
+    z-index: 9500;
+    pointer-events: none;
+}
+
+.omachi-glitch-text {
+    position: relative;
+    font-family: 'Impact', 'Arial Black', 'Courier New', sans-serif;
+    font-size: clamp(2.4rem, 9.5vw, 5.8rem);
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    text-align: center;
+    padding: 0 18px;
+    color: #ff1e2d;
+    text-shadow:
+        0 0 16px rgba(255, 30, 45, 0.95),
+        0 0 40px rgba(185, 28, 28, 0.95),
+        0 0 72px rgba(0, 0, 0, 0.98),
+        0 5px 0 #260004,
+        0 8px 24px #000000;
+    animation: omachiGlitchJitter 0.16s steps(2, end) infinite;
+    will-change: transform, opacity;
+}
+
+.omachi-glitch-text::before,
+.omachi-glitch-text::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    padding: 0 18px;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.omachi-glitch-text::before {
+    color: #ff0022;
+    text-shadow: -6px 0 #990011, 0 0 18px rgba(255, 0, 34, 0.9);
+    animation: omachiGlitchSlice1 0.19s steps(2, end) infinite;
+}
+
+.omachi-glitch-text::after {
+    color: #1a0003;
+    text-shadow: 6px 0 #ff3344, -3px 0 #000000;
+    animation: omachiGlitchSlice2 0.15s steps(2, end) infinite;
+}
+
+#jumpscare-omachi-overlay {
+    z-index: 99999 !important;
+    background: #000;
+}
+
+#jumpscare-omachi-overlay.active {
+    display: flex !important;
+    opacity: 1 !important;
+    animation: horrorBrutalStrobe 0.07s steps(1, end) infinite;
+}
+
+#jumpscare-omachi-img {
+    width: 100vw;
+    height: 100vh;
+    object-fit: cover;
+    object-position: center center;
+    display: block;
+    opacity: 1 !important;
+    will-change: transform, filter, opacity;
+}
+
+#jumpscare-omachi-overlay.active #jumpscare-omachi-img {
+    animation: horrorLungeShake 1.55s cubic-bezier(0.06, 0.94, 0.16, 1) forwards;
+}
+
+.omachi-jumpscare-text {
+    position: absolute;
+    bottom: 8vh;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 96vw;
+    z-index: 10;
+    font-family: 'Impact', 'Arial Black', 'Courier New', sans-serif;
+    font-size: clamp(2.2rem, 8.8vw, 5.4rem);
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    text-align: center;
+    color: #ff1e2d;
+    text-shadow:
+        0 0 18px rgba(255, 30, 45, 1),
+        0 0 42px rgba(220, 38, 38, 0.95),
+        0 4px 0 #1f0003,
+        0 8px 26px #000000;
+    pointer-events: none;
+    animation: omachiJumpscareFlash 0.12s steps(2, end) infinite;
+}
+
+.omachi-jumpscare-text::before,
+.omachi-jumpscare-text::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.omachi-jumpscare-text::before {
+    color: #ff0022;
+    text-shadow: -7px 0 #ff0022;
+    animation: omachiGlitchSlice1 0.14s steps(2, end) infinite;
+}
+
+.omachi-jumpscare-text::after {
+    color: #140002;
+    text-shadow: 7px 0 #ff4d5a;
+    animation: omachiGlitchSlice2 0.11s steps(2, end) infinite;
+}
+
+@keyframes omachiGlitchJitter {
+    0%   { transform: translate(0, 0) skew(0deg) scale(1); opacity: 1; }
+    20%  { transform: translate(-7px, 3px) skew(-6deg) scale(1.03); opacity: 0.92; }
+    40%  { transform: translate(8px, -4px) skew(7deg) scale(0.98); opacity: 1; }
+    60%  { transform: translate(-5px, -3px) skew(-4deg) scale(1.04); opacity: 0.85; }
+    80%  { transform: translate(6px, 4px) skew(5deg) scale(1.01); opacity: 1; }
+    100% { transform: translate(-3px, 1px) skew(-2deg) scale(1); opacity: 0.96; }
+}
+
+@keyframes omachiGlitchSlice1 {
+    0%   { clip-path: inset(6% 0 74% 0); transform: translate(-10px, -3px); }
+    25%  { clip-path: inset(38% 0 40% 0); transform: translate(9px, 3px); }
+    50%  { clip-path: inset(68% 0 8% 0); transform: translate(-11px, 2px); }
+    75%  { clip-path: inset(16% 0 62% 0); transform: translate(8px, -4px); }
+    100% { clip-path: inset(48% 0 26% 0); transform: translate(-9px, 2px); }
+}
+
+@keyframes omachiGlitchSlice2 {
+    0%   { clip-path: inset(58% 0 16% 0); transform: translate(10px, 3px); }
+    25%  { clip-path: inset(10% 0 70% 0); transform: translate(-9px, -3px); }
+    50%  { clip-path: inset(34% 0 44% 0); transform: translate(11px, -2px); }
+    75%  { clip-path: inset(74% 0 6% 0); transform: translate(-8px, 4px); }
+    100% { clip-path: inset(20% 0 56% 0); transform: translate(9px, -2px); }
+}
+
+@keyframes omachiJumpscareFlash {
+    0%   { transform: translateX(-50%) translate(-6px, 3px) skew(-5deg) scale(1.05); color: #ff1e2d; opacity: 1; }
+    50%  { transform: translateX(-50%) translate(7px, -4px) skew(6deg) scale(0.97); color: #ffffff; opacity: 0.92; }
+    100% { transform: translateX(-50%) translate(-4px, -2px) skew(-3deg) scale(1.08); color: #ff001e; opacity: 1; }
+}
+
 /* 3. Ultra-Rare 1% Sigeon Worm Pigeon Overlay */
 #sigeon-worm-overlay.active {
     background: radial-gradient(circle at center, rgba(254, 240, 138, 0.56) 0%, rgba(245, 158, 11, 0.34) 40%, rgba(15, 23, 42, 0.82) 100%);

@@ -1362,6 +1362,252 @@ const pigeonBuilder = {
         return group;
     },
 
+    // Terrifying 3D Oma Chi Spider Stalker (~3.2 units tall, grounded at y = 0)
+    // Tattered shadowy robe, gaunt arms, vivid portrait face (assets/omachi-face.png),
+    // crimson red point light, and 8 articulated glossy-black spider legs that burst out!
+    createOmaChiSpider: function() {
+        const group = new THREE.Group();
+
+        // Materials
+        const matRobe = new THREE.MeshStandardMaterial({
+            color: 0x12080d,
+            emissive: 0x3b040a,
+            emissiveIntensity: 0.45,
+            roughness: 0.92,
+            metalness: 0.06,
+            side: THREE.DoubleSide
+        });
+        const matTatter = new THREE.MeshStandardMaterial({
+            color: 0x0b0508,
+            emissive: 0x2b0308,
+            emissiveIntensity: 0.38,
+            roughness: 0.95,
+            metalness: 0.04,
+            side: THREE.DoubleSide
+        });
+        const matGaunt = new THREE.MeshStandardMaterial({
+            color: 0x1c1216,
+            emissive: 0x36060c,
+            emissiveIntensity: 0.35,
+            roughness: 0.85,
+            metalness: 0.08
+        });
+        const matHair = new THREE.MeshStandardMaterial({
+            color: 0x080509,
+            emissive: 0x1f0307,
+            emissiveIntensity: 0.30,
+            roughness: 0.90,
+            metalness: 0.06,
+            side: THREE.DoubleSide
+        });
+        const matChitin = new THREE.MeshStandardMaterial({
+            color: 0x07060a,
+            emissive: 0x220308,
+            emissiveIntensity: 0.25,
+            roughness: 0.14,
+            metalness: 0.68
+        });
+        const matClaw = new THREE.MeshStandardMaterial({
+            color: 0x050407,
+            emissive: 0x3a050d,
+            emissiveIntensity: 0.32,
+            roughness: 0.12,
+            metalness: 0.78
+        });
+
+        // --- 1. Eerie crimson-red PointLight in front of her face ---
+        const redFaceLight = new THREE.PointLight(0xff1e2d, 5.8, 16);
+        redFaceLight.position.set(0, 2.3, 1.0);
+        group.add(redFaceLight);
+        group.userData.redFaceLight = redFaceLight;
+
+        // --- 2. Dark tattered shadowy robe/body (grounded at y = 0 up to ~2.25) ---
+        const robeMain = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.72, 2.15, 18, 1, false), matRobe);
+        robeMain.position.set(0, 1.08, 0);
+        robeMain.castShadow = true;
+        group.add(robeMain);
+
+        // Hunched shadowy upper torso / mantle
+        const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.46, 18, 14), matRobe);
+        shoulders.scale.set(1.22, 0.68, 0.85);
+        shoulders.position.set(0, 2.08, -0.02);
+        shoulders.castShadow = true;
+        group.add(shoulders);
+
+        // Ragged tattered shroud strips hanging around the lower hem
+        const tatterCount = 10;
+        for (let i = 0; i < tatterCount; i++) {
+            const ang = (i / tatterCount) * Math.PI * 2;
+            const tH = 0.55 + (i % 3) * 0.22;
+            const strip = new THREE.Mesh(new THREE.ConeGeometry(0.16, tH, 4), matTatter);
+            strip.rotation.x = Math.PI;
+            strip.position.set(Math.cos(ang) * 0.66, tH * 0.5 + 0.02, Math.sin(ang) * 0.66);
+            strip.rotation.z = Math.cos(ang) * 0.12;
+            group.add(strip);
+        }
+
+        // Shadowy draped cape/shawl strips over upper torso
+        const shawlL = new THREE.Mesh(new THREE.ConeGeometry(0.30, 1.35, 6), matTatter);
+        shawlL.position.set(0.34, 1.55, -0.10);
+        shawlL.rotation.z = 0.18;
+        shawlL.rotation.x = Math.PI;
+        group.add(shawlL);
+
+        const shawlR = new THREE.Mesh(new THREE.ConeGeometry(0.30, 1.35, 6), matTatter);
+        shawlR.position.set(-0.34, 1.55, -0.10);
+        shawlR.rotation.z = -0.18;
+        shawlR.rotation.x = Math.PI;
+        group.add(shawlR);
+
+        // --- 3. Creepy gaunt skeletal arms reaching slightly forward ---
+        const buildGauntArm = function(sideX) {
+            const armPivot = new THREE.Group();
+            armPivot.position.set(sideX * 0.48, 2.02, 0.04);
+
+            const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.052, 0.66, 10), matGaunt);
+            upperArm.position.set(sideX * 0.08, -0.30, 0.08);
+            upperArm.rotation.z = sideX * 0.24;
+            upperArm.rotation.x = -0.28;
+            upperArm.castShadow = true;
+            armPivot.add(upperArm);
+
+            const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), matGaunt);
+            elbow.position.set(sideX * 0.16, -0.60, 0.18);
+            armPivot.add(elbow);
+
+            const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.036, 0.68, 10), matGaunt);
+            forearm.position.set(sideX * 0.14, -0.88, 0.36);
+            forearm.rotation.x = -0.58;
+            forearm.rotation.z = -sideX * 0.08;
+            forearm.castShadow = true;
+            armPivot.add(forearm);
+
+            // Creepy elongated clawed fingers
+            for (let f = -1; f <= 1; f++) {
+                const finger = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.24, 6), matClaw);
+                finger.position.set(sideX * 0.13 + f * 0.035, -1.24, 0.56 + Math.abs(f) * -0.02);
+                finger.rotation.x = Math.PI - 0.45;
+                armPivot.add(finger);
+            }
+
+            return armPivot;
+        };
+
+        const armL = buildGauntArm(1);
+        const armR = buildGauntArm(-1);
+        group.add(armL, armR);
+        group.userData.armL = armL;
+        group.userData.armR = armR;
+
+        // --- 4. Head: Vivid Oma Chi portrait framed by dark shadowy hair/hood (top ~3.2 units) ---
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 2.66, 0.08);
+        group.add(headGroup);
+
+        // Slightly rounded 3D face backing so the portrait looks solid from all angles
+        const faceBacking = new THREE.Mesh(new THREE.SphereGeometry(0.42, 22, 18), matHair);
+        faceBacking.scale.set(1.02, 1.14, 0.68);
+        faceBacking.castShadow = true;
+        headGroup.add(faceBacking);
+
+        // Crisp bright front-facing portrait of assets/omachi-face.png (MeshBasicMaterial = 100% visible in the dark!)
+        const omaChiTex = new THREE.TextureLoader().load('assets/omachi-face.png');
+        const faceMat = new THREE.MeshBasicMaterial({ map: omaChiTex });
+        const facePlane = new THREE.Mesh(new THREE.CircleGeometry(0.40, 28), faceMat);
+        facePlane.scale.set(0.98, 1.10, 1.0);
+        facePlane.position.set(0, 0, 0.295);
+        headGroup.add(facePlane);
+
+        // Dark shadowy hood & straggly hair framing her face
+        const hoodArc = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.48, 0.56, 0.96, 20, 1, true, Math.PI * 0.32, Math.PI * 1.36),
+            matHair
+        );
+        hoodArc.position.set(0, 0.02, -0.02);
+        headGroup.add(hoodArc);
+
+        const hoodCrown = new THREE.Mesh(new THREE.SphereGeometry(0.50, 18, 14), matHair);
+        hoodCrown.scale.set(1.05, 0.68, 0.95);
+        hoodCrown.position.set(0, 0.38, -0.04);
+        headGroup.add(hoodCrown);
+
+        // Long creepy dark hair strands hanging beside her cheeks
+        for (let s = -1; s <= 1; s += 2) {
+            for (let h = 0; h < 3; h++) {
+                const strand = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.78 + h * 0.14, 6), matHair);
+                strand.rotation.x = Math.PI;
+                strand.position.set(s * (0.37 + h * 0.05), -0.18 - h * 0.06, 0.14 - h * 0.09);
+                strand.rotation.z = s * (0.08 + h * 0.05);
+                headGroup.add(strand);
+            }
+        }
+
+        group.userData.head = headGroup;
+
+        // --- 5. 8 Long Articulated Glossy-Black Spider Legs (4 Left, 4 Right) ---
+        const spiderLegGroup = new THREE.Group();
+        spiderLegGroup.position.set(0, 1.48, -0.14);
+        spiderLegGroup.scale.setScalar(0.01);
+        spiderLegGroup.visible = false;
+        group.add(spiderLegGroup);
+
+        const spiderLegs = [];
+        const upAxis = new THREE.Vector3(0, 1, 0);
+        const legAnglesDeg = [-55, -18.5, 18.5, 55];
+
+        for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+            const side = (sideIdx === 0) ? 1 : -1; // +1 = left (+X), -1 = right (-X)
+            for (let idx = 0; idx < 4; idx++) {
+                const pivot = new THREE.Group();
+                pivot.position.set(side * 0.26, 0.24 - idx * 0.16, 0.06 - idx * 0.08);
+
+                const baseRotY = side * (legAnglesDeg[idx] * Math.PI / 180);
+                pivot.rotation.y = baseRotY;
+
+                // Angled upward dark glossy femur (CylinderGeometry)
+                const kneePos = new THREE.Vector3(side * 1.25, 1.05 - idx * 0.08, 0);
+                const femurDir = kneePos.clone();
+                const femurLen = femurDir.length();
+                const femurGeo = new THREE.CylinderGeometry(0.072, 0.105, femurLen, 10);
+                const femurMesh = new THREE.Mesh(femurGeo, matChitin);
+                femurMesh.position.copy(kneePos).multiplyScalar(0.5);
+                femurMesh.quaternion.setFromUnitVectors(upAxis, femurDir.clone().normalize());
+                femurMesh.castShadow = true;
+                pivot.add(femurMesh);
+
+                // Knobby knee joint (SphereGeometry)
+                const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), matChitin);
+                kneeJoint.position.copy(kneePos);
+                kneeJoint.castShadow = true;
+                pivot.add(kneeJoint);
+
+                // Long sharp downward-pointing tibia/claw (ConeGeometry)
+                const clawTipPos = new THREE.Vector3(side * 2.28, -1.72, 0);
+                const tibiaVec = new THREE.Vector3().subVectors(clawTipPos, kneePos);
+                const tibiaLen = tibiaVec.length();
+                const tibiaGeo = new THREE.ConeGeometry(0.082, tibiaLen, 10);
+                const tibiaMesh = new THREE.Mesh(tibiaGeo, matClaw);
+                tibiaMesh.position.copy(kneePos).add(clawTipPos).multiplyScalar(0.5);
+                tibiaMesh.quaternion.setFromUnitVectors(upAxis, tibiaVec.clone().normalize());
+                tibiaMesh.castShadow = true;
+                pivot.add(tibiaMesh);
+
+                spiderLegGroup.add(pivot);
+                spiderLegs.push({
+                    pivot: pivot,
+                    side: side,
+                    idx: idx,
+                    baseRotY: baseRotY
+                });
+            }
+        }
+
+        group.userData.spiderLegGroup = spiderLegGroup;
+        group.userData.spiderLegs = spiderLegs;
+
+        return group;
+    },
+
     // EXTREMELY HUGE Colossal Pitch-Black Obsidian Dragon with blazing red eyes & grasping talons
     createColossalBlackDragon: function() {
         const dragonGroup = new THREE.Group();

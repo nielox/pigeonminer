@@ -2335,5 +2335,412 @@ const sfx = {
                 attack: 0.003
             });
         }
+    },
+
+    playOmaChiVoice() {
+        // 1. SpeechSynthesis eerie dark voice ("Oma chi hi hi hi hi hi hi")
+        if (!this.isMuted() && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            try {
+                const synth = window.speechSynthesis;
+                const utter = new SpeechSynthesisUtterance('Oma chi hi hi hi hi hi hi');
+                const voices = synth.getVoices ? synth.getVoices() : [];
+                if (voices && voices.length) {
+                    const zhVoice = voices.find(function (v) {
+                        return v.lang && v.lang.toLowerCase().startsWith('zh');
+                    });
+                    if (zhVoice) utter.voice = zhVoice;
+                }
+                utter.pitch = 0.12;
+                utter.rate = 0.65;
+                utter.volume = 1.0;
+                synth.cancel();
+                synth.speak(utter);
+            } catch (e) {}
+        }
+
+        // 2. Simultaneous dark scary procedural Web Audio API Chinese-horror soundscape
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // 2a. Deep haunting dark temple gong strike (82 Hz, 123 Hz, 196 Hz, 278 Hz)
+        const gongBus = ctx.createGain();
+        gongBus.gain.setValueAtTime(0.0001, now);
+        gongBus.gain.linearRampToValueAtTime(0.32, now + 0.018);
+        gongBus.gain.exponentialRampToValueAtTime(0.0001, now + 2.85);
+
+        const gongFilter = ctx.createBiquadFilter();
+        gongFilter.type = 'lowpass';
+        gongFilter.frequency.setValueAtTime(1600, now);
+        gongFilter.frequency.exponentialRampToValueAtTime(260, now + 2.8);
+        gongFilter.Q.setValueAtTime(2.2, now);
+
+        gongBus.connect(gongFilter);
+        gongFilter.connect(ctx.destination);
+
+        const gongFreqs = [82, 123, 196, 278];
+        const gongVols = [0.48, 0.34, 0.24, 0.16];
+        for (let i = 0; i < gongFreqs.length; i++) {
+            const f = gongFreqs[i];
+            const oscA = ctx.createOscillator();
+            const oscB = ctx.createOscillator();
+            const g = ctx.createGain();
+            oscA.type = i === 0 ? 'sine' : 'triangle';
+            oscB.type = 'sawtooth';
+            oscA.frequency.setValueAtTime(f, now);
+            oscA.frequency.exponentialRampToValueAtTime(f * 0.96, now + 2.75);
+            oscB.frequency.setValueAtTime(f + (i % 2 === 0 ? 1.4 : -1.7), now);
+            oscB.frequency.exponentialRampToValueAtTime(f * 0.955, now + 2.75);
+            g.gain.setValueAtTime(gongVols[i], now);
+            oscA.connect(g);
+            oscB.connect(g);
+            g.connect(gongBus);
+            oscA.start(now);
+            oscB.start(now);
+            oscA.stop(now + 2.9);
+            oscB.stop(now + 2.9);
+        }
+
+        // Brief metallic temple-mallet strike transient
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.14,
+            filterType: 'bandpass',
+            filterFreq: 720,
+            filterFreqEnd: 240,
+            filterQ: 3.2,
+            volume: 0.24,
+            attack: 0.003
+        });
+
+        // 2b. Eerie detuned bowed erhu-like horror pitch-slide (D4 -> C#4 -> A3 with slow vibrato)
+        const erhuDur = 2.35;
+        const erhuStart = now + 0.12;
+        const erhuFilter = ctx.createBiquadFilter();
+        erhuFilter.type = 'bandpass';
+        erhuFilter.frequency.setValueAtTime(920, erhuStart);
+        erhuFilter.frequency.linearRampToValueAtTime(760, erhuStart + 1.2);
+        erhuFilter.frequency.linearRampToValueAtTime(540, erhuStart + erhuDur);
+        erhuFilter.Q.setValueAtTime(4.2, erhuStart);
+
+        const erhuGain = ctx.createGain();
+        erhuGain.gain.setValueAtTime(0.0001, erhuStart);
+        erhuGain.gain.linearRampToValueAtTime(0.18, erhuStart + 0.28);
+        erhuGain.gain.setValueAtTime(0.15, erhuStart + 1.65);
+        erhuGain.gain.exponentialRampToValueAtTime(0.0001, erhuStart + erhuDur);
+
+        erhuFilter.connect(erhuGain);
+        erhuGain.connect(ctx.destination);
+
+        const erhuLfo = ctx.createOscillator();
+        const erhuLfoGain = ctx.createGain();
+        erhuLfo.type = 'sine';
+        erhuLfo.frequency.setValueAtTime(4.6, erhuStart);
+        erhuLfoGain.gain.setValueAtTime(16, erhuStart);
+        erhuLfo.connect(erhuLfoGain);
+        erhuLfo.start(erhuStart);
+        erhuLfo.stop(erhuStart + erhuDur + 0.05);
+
+        const erhuDetunes = [-11, 9];
+        for (let d = 0; d < erhuDetunes.length; d++) {
+            const osc = ctx.createOscillator();
+            osc.type = d === 0 ? 'sawtooth' : 'triangle';
+            osc.frequency.setValueAtTime(293.66, erhuStart); // D4
+            osc.frequency.linearRampToValueAtTime(277.18, erhuStart + 0.75); // C#4
+            osc.frequency.linearRampToValueAtTime(277.18, erhuStart + 1.15);
+            osc.frequency.exponentialRampToValueAtTime(220.0, erhuStart + erhuDur); // A3
+            osc.detune.setValueAtTime(erhuDetunes[d], erhuStart);
+            erhuLfoGain.connect(osc.detune);
+            osc.connect(erhuFilter);
+            osc.start(erhuStart);
+            osc.stop(erhuStart + erhuDur + 0.05);
+        }
+
+        // 2c. 6 creepy dark echoing low-formant cackle pulses (hi-hi-hi-hi-hi-hi)
+        const cackleStart = now + 0.42;
+        for (let i = 0; i < 6; i++) {
+            const t = cackleStart + i * 0.255;
+            const pitchDrop = 1 - i * 0.055;
+            const decayVol = 1 - i * 0.08;
+
+            // Low-formant vocal pulse
+            const cOsc = ctx.createOscillator();
+            const cFilter = ctx.createBiquadFilter();
+            const cGain = ctx.createGain();
+
+            cOsc.type = 'sawtooth';
+            cOsc.frequency.setValueAtTime(148 * pitchDrop, t);
+            cOsc.frequency.exponentialRampToValueAtTime(102 * pitchDrop, t + 0.17);
+
+            cFilter.type = 'bandpass';
+            cFilter.frequency.setValueAtTime(640 * pitchDrop, t);
+            cFilter.frequency.exponentialRampToValueAtTime(380 * pitchDrop, t + 0.17);
+            cFilter.Q.setValueAtTime(6.8, t);
+
+            cGain.gain.setValueAtTime(0.0001, t);
+            cGain.gain.linearRampToValueAtTime(0.26 * decayVol, t + 0.018);
+            cGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
+
+            cOsc.connect(cFilter);
+            cFilter.connect(cGain);
+            cGain.connect(ctx.destination);
+            cOsc.start(t);
+            cOsc.stop(t + 0.21);
+
+            // Creepy secondary formant resonance + whispery hiss
+            this._noise(ctx, {
+                startTime: t,
+                duration: 0.15,
+                filterType: 'bandpass',
+                filterFreq: 1120 * pitchDrop,
+                filterFreqEnd: 520 * pitchDrop,
+                filterQ: 5.5,
+                volume: 0.14 * decayVol,
+                attack: 0.012
+            });
+
+            // Subtle dark delayed echo ghost of each cackle pulse
+            this._tone(ctx, {
+                startTime: t + 0.11,
+                duration: 0.16,
+                type: 'triangle',
+                freq: 132 * pitchDrop,
+                freqEnd: 88 * pitchDrop,
+                filterType: 'bandpass',
+                filterFreq: 480 * pitchDrop,
+                filterQ: 5.2,
+                volume: 0.09 * decayVol,
+                attack: 0.014
+            });
+        }
+    },
+
+    playSpiderGrow() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Low visceral chitin-stretching swell (~0.9s)
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.88,
+            type: 'sawtooth',
+            freq: 64,
+            freqEnd: 118,
+            filterType: 'bandpass',
+            filterFreq: 210,
+            filterFreqEnd: 520,
+            filterQ: 4.0,
+            volume: 0.22,
+            attack: 0.05
+        });
+        this._tone(ctx, {
+            startTime: now + 0.04,
+            duration: 0.84,
+            type: 'triangle',
+            freq: 92,
+            freqEnd: 46,
+            volume: 0.18,
+            attack: 0.03
+        });
+
+        // Creepy wet chitin-stretching creak sweeps
+        const creaks = [0.08, 0.32, 0.56];
+        for (let i = 0; i < creaks.length; i++) {
+            const t = now + creaks[i];
+            this._noise(ctx, {
+                startTime: t,
+                duration: 0.22,
+                filterType: 'bandpass',
+                filterFreq: 480 + i * 190,
+                filterFreqEnd: 1450 + i * 240,
+                filterQ: 6.5,
+                volume: 0.17,
+                attack: 0.015
+            });
+        }
+
+        // Sharp crunchy bone-snapping / joint-cracking bursts across 0.04s -> 0.84s
+        const snaps = [
+            { dt: 0.04, f: 1900, v: 0.28 },
+            { dt: 0.15, f: 2650, v: 0.32 },
+            { dt: 0.24, f: 1450, v: 0.25 },
+            { dt: 0.38, f: 3100, v: 0.35 },
+            { dt: 0.49, f: 1750, v: 0.30 },
+            { dt: 0.62, f: 2850, v: 0.34 },
+            { dt: 0.74, f: 2200, v: 0.38 },
+            { dt: 0.82, f: 3400, v: 0.29 }
+        ];
+        for (let i = 0; i < snaps.length; i++) {
+            const s = snaps[i];
+            const t = now + s.dt;
+            this._noise(ctx, {
+                startTime: t,
+                duration: 0.042,
+                filterType: 'bandpass',
+                filterFreq: s.f,
+                filterFreqEnd: s.f * 0.42,
+                filterQ: 3.8,
+                volume: s.v,
+                attack: 0.001
+            });
+            this._tone(ctx, {
+                startTime: t,
+                duration: 0.036,
+                type: 'square',
+                freq: s.f * 0.32,
+                freqEnd: 95,
+                filterType: 'bandpass',
+                filterFreq: s.f * 0.7,
+                filterQ: 2.5,
+                volume: s.v * 0.48,
+                attack: 0.001
+            });
+        }
+    },
+
+    playSpiderSkitter() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Rapid frantic sharp clicking spider-leg scuttling ticks (~0.18s)
+        const clicks = 8;
+        for (let i = 0; i < clicks; i++) {
+            const t = now + i * 0.021 + (Math.random() * 0.005);
+            const f = 2700 + (i % 3) * 780 + Math.random() * 420;
+            this._noise(ctx, {
+                startTime: t,
+                duration: 0.016,
+                filterType: 'highpass',
+                filterFreq: f,
+                filterQ: 3.2,
+                volume: 0.16 + (i % 2) * 0.05,
+                attack: 0.001
+            });
+            this._tone(ctx, {
+                startTime: t,
+                duration: 0.015,
+                type: 'triangle',
+                freq: f * 0.45,
+                freqEnd: f * 0.18,
+                volume: 0.085,
+                attack: 0.001
+            });
+        }
+    },
+
+    playOmaChiJumpscare() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const dur = 1.4;
+
+        // Safe dynamics compressor/limiter + master envelope
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.setValueAtTime(-10, now);
+        limiter.knee.setValueAtTime(6, now);
+        limiter.ratio.setValueAtTime(16, now);
+        limiter.attack.setValueAtTime(0.002, now);
+        limiter.release.setValueAtTime(0.16, now);
+
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.0001, now);
+        master.gain.linearRampToValueAtTime(0.76, now + 0.008);
+        master.gain.setValueAtTime(0.68, now + 0.85);
+        master.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        limiter.connect(master);
+        master.connect(ctx.destination);
+
+        // Brutal soft-clipping horror waveshaper
+        const shaper = ctx.createWaveShaper();
+        const curve = new Float32Array(256);
+        for (let i = 0; i < 256; i++) {
+            const x = (i * 2) / 256 - 1;
+            curve[i] = Math.tanh(x * 7.5);
+        }
+        shaper.curve = curve;
+        shaper.oversample = '2x';
+        shaper.connect(limiter);
+
+        // 1. Heavy sub-bass slam (155Hz -> 22Hz)
+        const sub = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(155, now);
+        sub.frequency.exponentialRampToValueAtTime(22, now + 1.15);
+        subGain.gain.setValueAtTime(0.0001, now);
+        subGain.gain.linearRampToValueAtTime(0.92, now + 0.006);
+        subGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.25);
+        sub.connect(subGain);
+        subGain.connect(limiter);
+        sub.start(now);
+        sub.stop(now + 1.3);
+
+        // 2. Terrifying loud horror shriek cluster
+        const shriekFreqs = [
+            [587.33, 440.0],
+            [622.25, 740.0],
+            [830.61, 698.46],
+            [1174.66, 1480.0],
+            [1396.91, 987.77]
+        ];
+        for (let i = 0; i < shriekFreqs.length; i++) {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = i % 2 === 0 ? 'sawtooth' : 'square';
+            osc.frequency.setValueAtTime(shriekFreqs[i][0], now);
+            osc.frequency.exponentialRampToValueAtTime(shriekFreqs[i][1], now + 0.52);
+            osc.frequency.exponentialRampToValueAtTime(shriekFreqs[i][0] * 0.86, now + 1.25);
+            osc.detune.setValueAtTime((i - 2) * 24, now);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.24, now + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 1.32);
+            osc.connect(g);
+            g.connect(shaper);
+            osc.start(now);
+            osc.stop(now + 1.36);
+        }
+
+        // Screaming distorted noise blast
+        const nSrc = ctx.createBufferSource();
+        nSrc.buffer = this._getNoiseBuffer(ctx);
+        const nFilter = ctx.createBiquadFilter();
+        nFilter.type = 'bandpass';
+        nFilter.frequency.setValueAtTime(2400, now);
+        nFilter.frequency.exponentialRampToValueAtTime(760, now + 1.15);
+        nFilter.Q.setValueAtTime(2.4, now);
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(0.0001, now);
+        nGain.gain.linearRampToValueAtTime(0.55, now + 0.008);
+        nGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.22);
+        nSrc.connect(nFilter);
+        nFilter.connect(nGain);
+        nGain.connect(shaper);
+        nSrc.start(now, Math.random() * 0.4);
+        nSrc.stop(now + 1.26);
+
+        // 3. Distorted manic echoing cackle pulses layered over the shriek
+        for (let i = 0; i < 6; i++) {
+            const t = now + 0.14 + i * 0.185;
+            const cOsc = ctx.createOscillator();
+            const cFilt = ctx.createBiquadFilter();
+            const cGain = ctx.createGain();
+            cOsc.type = 'sawtooth';
+            cOsc.frequency.setValueAtTime(210 - i * 16, t);
+            cOsc.frequency.exponentialRampToValueAtTime(115 - i * 8, t + 0.14);
+            cFilt.type = 'bandpass';
+            cFilt.frequency.setValueAtTime(920 - i * 70, t);
+            cFilt.Q.setValueAtTime(5.5, t);
+            cGain.gain.setValueAtTime(0.0001, t);
+            cGain.gain.linearRampToValueAtTime(0.42, t + 0.012);
+            cGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.155);
+            cOsc.connect(cFilt);
+            cFilt.connect(cGain);
+            cGain.connect(shaper);
+            cOsc.start(t);
+            cOsc.stop(t + 0.17);
+        }
     }
 };
