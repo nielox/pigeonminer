@@ -434,12 +434,11 @@ const game = {
 
     getEnchantedEffectiveWeight: function(key) {
         const data = PIGEON_TYPES[key];
-        if (!data || !data.enchanted || data.hidden) return 0;
+        if (!data || !data.enchanted || data.rarity === 'enchanted_ultimate' || data.hidden) return 0;
         if (
             data.rarity === 'enchanted_mythic' ||
             data.rarity === 'enchanted_legendary' ||
-            data.rarity === 'enchanted_silent' ||
-            data.rarity === 'enchanted_ultimate'
+            data.rarity === 'enchanted_silent'
         ) {
             return data.chance * this.getLuckMultiplier();
         }
@@ -449,7 +448,7 @@ const game = {
     getEnchantedTotalWeight: function() {
         let total = 0;
         for (const k in PIGEON_TYPES) {
-            if (PIGEON_TYPES[k].enchanted && !PIGEON_TYPES[k].hidden) {
+            if (PIGEON_TYPES[k].enchanted && PIGEON_TYPES[k].rarity !== 'enchanted_ultimate' && !PIGEON_TYPES[k].hidden) {
                 total += this.getEnchantedEffectiveWeight(k);
             }
         }
@@ -769,12 +768,20 @@ const game = {
     },
 
     getRolledEnchantedPigeon: function(totalWeight) {
+        // Independent roll for the 5 Enchanted Ultimates (1 in 99,999,999,999, scaled up to 100x by luck)
+        const ultPool = ['e_lava_dragon', 'e_river_god', 'e_rainbow_dragon', 'e_the_cat', 'e_frost_dragon'];
+        const ultBase = (typeof ULTIMATE_ODDS !== 'undefined') ? ULTIMATE_ODDS : (1 / 99999999999);
+        const ultRate = ultBase * Math.min(100, this.getLuckMultiplier());
+        if (Math.random() < ultRate) {
+            return ultPool[Math.floor(Math.random() * ultPool.length)];
+        }
+
         const tw = totalWeight || this.getEnchantedTotalWeight();
         const roll = Math.random() * tw;
 
         let cumulative = 0;
         for (const key in PIGEON_TYPES) {
-            if (!PIGEON_TYPES[key].enchanted || PIGEON_TYPES[key].hidden) continue;
+            if (!PIGEON_TYPES[key].enchanted || PIGEON_TYPES[key].rarity === 'enchanted_ultimate' || PIGEON_TYPES[key].hidden) continue;
             cumulative += this.getEnchantedEffectiveWeight(key);
             if (roll <= cumulative) return key;
         }
@@ -819,9 +826,10 @@ const game = {
     },
 
     getRolledPigeon: function(totalWeight) {
-        // Independent roll for the 4 Ultimates (1 in 10^256, scaled up to 100x by luck)
+        // Independent roll for the 4 Ultimates (1 in 99,999,999,999, scaled up to 100x by luck)
         const ultPool = ['ultimate_dragon', 'shadow_dragon', 'ultimate_phoenix', 'ice_dragon'];
-        const ultRate = 1e-256 * Math.min(100, this.getLuckMultiplier());
+        const ultBase = (typeof ULTIMATE_ODDS !== 'undefined') ? ULTIMATE_ODDS : (1 / 99999999999);
+        const ultRate = ultBase * Math.min(100, this.getLuckMultiplier());
         if (Math.random() < ultRate) {
             return ultPool[Math.floor(Math.random() * ultPool.length)];
         }
@@ -1069,9 +1077,10 @@ const game = {
         if (amount > 10000) {
             let totalWon = 0;
 
-            // Independent bulk check for the 4 Ultimates (1e-256)
+            // Independent bulk check for the 4 Ultimates (1 in 99,999,999,999, scaled up to 100x by luck)
             const ultPool = ['ultimate_dragon', 'shadow_dragon', 'ultimate_phoenix', 'ice_dragon'];
-            const ultRate = 1e-256 * Math.min(100, this.getLuckMultiplier());
+            const ultBase = (typeof ULTIMATE_ODDS !== 'undefined') ? ULTIMATE_ODDS : (1 / 99999999999);
+            const ultRate = ultBase * Math.min(100, this.getLuckMultiplier());
             if (Math.random() < amount * ultRate) {
                 const uKey = ultPool[Math.floor(Math.random() * ultPool.length)];
                 this.addToInventory(uKey, 1);
@@ -1308,8 +1317,20 @@ const game = {
 
         if (amount > 10000) {
             let totalWon = 0;
+
+            // Independent bulk check for the 5 Enchanted Ultimates (1 in 99,999,999,999, scaled up to 100x by luck)
+            const ultPool = ['e_lava_dragon', 'e_river_god', 'e_rainbow_dragon', 'e_the_cat', 'e_frost_dragon'];
+            const ultBase = (typeof ULTIMATE_ODDS !== 'undefined') ? ULTIMATE_ODDS : (1 / 99999999999);
+            const ultRate = ultBase * Math.min(100, this.getLuckMultiplier());
+            if (Math.random() < amount * ultRate) {
+                const uKey = ultPool[Math.floor(Math.random() * ultPool.length)];
+                this.addToInventory(uKey, 1);
+                wonTypes.push(uKey);
+                totalWon += 1;
+            }
+
             for (const key in PIGEON_TYPES) {
-                if (!PIGEON_TYPES[key].enchanted || PIGEON_TYPES[key].hidden) continue;
+                if (!PIGEON_TYPES[key].enchanted || PIGEON_TYPES[key].rarity === 'enchanted_ultimate' || PIGEON_TYPES[key].hidden) continue;
                 const chance = this.getEnchantedEffectiveWeight(key) / totalWeight;
                 const expected = amount * chance;
                 let actual = 0;

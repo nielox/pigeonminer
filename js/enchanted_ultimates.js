@@ -24,6 +24,10 @@
         }
     }
 
+    function getBump(kind) {
+        return (typeof texGen !== 'undefined' && texGen.generateBumpMap) ? texGen.generateBumpMap(kind) : null;
+    }
+
     // Helper: upgrade existing dog eyes (pepper / ozzy) to bright glowing magical eyes
     // and attach floating magic halo rings + PointLight + levitating flag
     function buildMagicDog(baseType, origEyeHex, eyeBaseColor, glowColorHex) {
@@ -610,55 +614,90 @@
         g.add(dragonRoot);
 
         const texRainbow = texGen.generateRainbow();
+        const scaleBump = getBump('scale');
         const matScales = new THREE.MeshStandardMaterial({
             map: texRainbow,
-            color: 0xff44aa,
+            bumpMap: scaleBump,
+            bumpScale: 0.05,
+            envMapIntensity: 1.8,
+            color: 0xff55bb,
             emissive: 0x6622aa,
-            emissiveIntensity: 0.55,
-            roughness: 0.24,
-            metalness: 0.58
+            emissiveIntensity: 0.58,
+            roughness: 0.20,
+            metalness: 0.62
         });
         const matBelly = new THREE.MeshStandardMaterial({
             color: 0xfef08a,
             emissive: 0x443399,
-            emissiveIntensity: 0.40,
-            roughness: 0.30,
-            metalness: 0.45
+            emissiveIntensity: 0.42,
+            roughness: 0.24,
+            metalness: 0.52,
+            envMapIntensity: 1.55
         });
         const matWingMembrane = new THREE.MeshStandardMaterial({
             map: texRainbow,
+            bumpMap: scaleBump,
+            bumpScale: 0.032,
+            envMapIntensity: 1.6,
             color: 0x38bdf8,
             emissive: 0x7c3aed,
-            emissiveIntensity: 0.65,
-            roughness: 0.22,
-            metalness: 0.35,
+            emissiveIntensity: 0.68,
+            roughness: 0.18,
+            metalness: 0.38,
             transparent: true,
             opacity: 0.88,
             side: THREE.DoubleSide
         });
         const matCrystal = new THREE.MeshStandardMaterial({
-            color: 0xe0f2fe,
+            color: 0xe8f7ff,
             emissive: 0xec4899,
-            emissiveIntensity: 0.95,
+            emissiveIntensity: 1.05,
+            roughness: 0.06,
+            metalness: 0.45,
+            envMapIntensity: 2.1,
+            transparent: true,
+            opacity: 0.88,
+            flatShading: true
+        });
+        const matAurora = new THREE.MeshStandardMaterial({
+            color: 0xa5f3fc,
+            emissive: 0xc084fc,
+            emissiveIntensity: 1.45,
             roughness: 0.08,
-            metalness: 0.80
+            metalness: 0.35,
+            envMapIntensity: 2.0,
+            transparent: true,
+            opacity: 0.82
         });
         const matGlow = new THREE.MeshStandardMaterial({
             color: 0xffffff,
             emissive: 0x22d3ee,
-            emissiveIntensity: 1.6,
-            roughness: 0.10,
-            metalness: 0.20
+            emissiveIntensity: 1.85,
+            roughness: 0.06,
+            metalness: 0.28,
+            envMapIntensity: 2.1,
+            flatShading: true
         });
+        const matCornea = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.02,
+            metalness: 0.15,
+            envMapIntensity: 2.5,
+            transparent: true,
+            opacity: 0.36,
+            depthWrite: false
+        });
+        const matCatch = new THREE.MeshBasicMaterial({ color: 0xffffff });
         const matClaw = new THREE.MeshStandardMaterial({
             color: 0xf8fafc,
             emissive: 0xc084fc,
-            emissiveIntensity: 0.35,
-            roughness: 0.18,
-            metalness: 0.72
+            emissiveIntensity: 0.38,
+            roughness: 0.14,
+            metalness: 0.78,
+            envMapIntensity: 1.7
         });
 
-        const rainbowMats = [matScales, matBelly, matWingMembrane, matCrystal, matGlow];
+        const rainbowMats = [matScales, matBelly, matWingMembrane, matCrystal, matAurora, matGlow];
 
         // --- 1. Sculpted muscular quadrupedal dragon torso ---
         const chest = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 18), matScales);
@@ -768,25 +807,77 @@
         throatGlow.position.set(0, -0.04, 0.25);
         headGroup.add(throatGlow);
 
-        // Radiant eyes
+        // Faceted jewel eyes & gleaming prismatic crystal horns
         for (let s = -1; s <= 1; s += 2) {
-            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), matGlow);
+            // Faceted jewel iris encased in glossy specular corneal dome
+            const eye = new THREE.Mesh(new THREE.IcosahedronGeometry(0.048, 0), matGlow);
+            eye.scale.set(0.88, 0.96, 1.12);
             eye.position.set(s * 0.145, 0.065, 0.14);
             headGroup.add(eye);
 
-            // Swept-back sculpted crystalline horns (primary + secondary crystal tine)
-            const horn1 = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.56, 6), matCrystal);
-            horn1.position.set(s * 0.14, 0.22, -0.18);
+            const cornea = new THREE.Mesh(new THREE.SphereGeometry(0.054, 16, 16), matCornea);
+            cornea.scale.set(0.95, 1.0, 1.12);
+            eye.add(cornea);
+
+            const catchLight = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), matCatch);
+            catchLight.position.set(s * 0.022, 0.022, 0.042);
+            eye.add(catchLight);
+
+            // Gleaming faceted prismatic crystal horns (base collar + primary & secondary crystal prisms)
+            const hornCollar = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.014, 6, 8), matAurora);
+            hornCollar.position.set(s * 0.11, 0.14, -0.04);
+            hornCollar.rotation.x = 0.65;
+            hornCollar.rotation.y = s * 0.30;
+            headGroup.add(hornCollar);
+
+            const horn1 = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.60, 6), matCrystal);
+            horn1.position.set(s * 0.14, 0.24, -0.20);
             horn1.rotation.x = -0.95;
             horn1.rotation.z = -s * 0.26;
             horn1.castShadow = true;
             headGroup.add(horn1);
 
-            const horn2 = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.32, 6), matCrystal);
-            horn2.position.set(s * 0.20, 0.09, -0.14);
+            // Faceted prismatic crystal tip shard crowning the main horn
+            const hornPrism = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 0), matAurora);
+            hornPrism.scale.set(0.75, 2.2, 0.75);
+            hornPrism.position.set(s * 0.22, 0.40, -0.44);
+            hornPrism.rotation.x = -0.95;
+            hornPrism.rotation.z = -s * 0.26;
+            headGroup.add(hornPrism);
+
+            const horn2 = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.34, 6), matCrystal);
+            horn2.position.set(s * 0.21, 0.09, -0.15);
             horn2.rotation.x = -1.15;
             horn2.rotation.z = -s * 0.52;
             headGroup.add(horn2);
+        }
+
+        // Luminous iridescent aurora halo ring behind its head
+        const auroraHalo = new THREE.Group();
+        auroraHalo.position.set(0, 0.20, -0.22);
+        auroraHalo.rotation.x = -0.16;
+        headGroup.add(auroraHalo);
+
+        const auroraOuterRing = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.016, 10, 36), matAurora);
+        auroraHalo.add(auroraOuterRing);
+
+        const auroraInnerRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.010, 8, 32), matCrystal);
+        auroraHalo.add(auroraInnerRing);
+
+        const auroraRibbon = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.036, 6, 36), matWingMembrane);
+        auroraRibbon.scale.set(1.0, 1.0, 0.22);
+        auroraHalo.add(auroraRibbon);
+
+        for (let st = 0; st < 10; st++) {
+            const ang = (st / 10) * Math.PI * 2;
+            const starMote = new THREE.Mesh(
+                new THREE.OctahedronGeometry(st % 2 === 0 ? 0.034 : 0.022, 0),
+                st % 2 === 0 ? matGlow : matCrystal
+            );
+            starMote.scale.set(0.85, 1.35, 0.85);
+            starMote.position.set(Math.cos(ang) * 0.39, Math.sin(ang) * 0.39, 0);
+            starMote.rotation.z = ang;
+            auroraHalo.add(starMote);
         }
 
         // Mouth anchor for dazzling rainbow beam emitted by engine.js
@@ -871,49 +962,79 @@
         g.add(catRoot);
 
         const texCoat = texGen.generateFeather('#c88a36', '#7c4d18');
+        const furBump = getBump('fur');
         const matCoat = new THREE.MeshStandardMaterial({
             map: texCoat,
-            color: 0xd99b43,
-            roughness: 0.78,
-            metalness: 0.06
+            bumpMap: furBump,
+            bumpScale: 0.045,
+            color: 0xdca048,
+            roughness: 0.74,
+            metalness: 0.05
         });
         const matStripe = new THREE.MeshStandardMaterial({
+            bumpMap: furBump,
+            bumpScale: 0.035,
             color: 0x1c1917,
-            roughness: 0.82,
-            metalness: 0.08
+            roughness: 0.80,
+            metalness: 0.06
         });
         const matBelly = new THREE.MeshStandardMaterial({
-            color: 0xfef3c7,
-            roughness: 0.86,
+            bumpMap: furBump,
+            bumpScale: 0.042,
+            color: 0xfff6dc,
+            roughness: 0.84,
             metalness: 0.02
         });
         const matInnerEar = new THREE.MeshStandardMaterial({
-            color: 0xe5a3a8,
-            roughness: 0.80
+            bumpMap: furBump,
+            bumpScale: 0.022,
+            color: 0xf4a6b8,
+            emissive: 0x5c1d2e,
+            emissiveIntensity: 0.10,
+            roughness: 0.92,
+            metalness: 0.0
         });
         const matNose = new THREE.MeshStandardMaterial({
-            color: 0x3b1f22,
-            roughness: 0.28,
-            metalness: 0.15
+            color: 0xc96b78,
+            roughness: 0.38,
+            metalness: 0.06
+        });
+        const matEmeraldIris = new THREE.MeshStandardMaterial({
+            color: 0x10b981,
+            emissive: 0x059669,
+            emissiveIntensity: 1.45,
+            roughness: 0.05,
+            metalness: 0.20,
+            envMapIntensity: 1.9
         });
         const matAmberEye = new THREE.MeshStandardMaterial({
             color: 0xfbbf24,
             emissive: 0xf59e0b,
             emissiveIntensity: 1.65,
-            roughness: 0.06,
-            metalness: 0.22
+            roughness: 0.05,
+            metalness: 0.22,
+            envMapIntensity: 1.9
+        });
+        const matCornea = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.02,
+            metalness: 0.14,
+            envMapIntensity: 2.5,
+            transparent: true,
+            opacity: 0.36,
+            depthWrite: false
         });
         const matPupil = new THREE.MeshBasicMaterial({ color: 0x050507 });
         const matCatch = new THREE.MeshBasicMaterial({ color: 0xffffff });
         const matWhisker = new THREE.MeshStandardMaterial({
             color: 0xf8fafc,
-            roughness: 0.35,
-            metalness: 0.10
+            roughness: 0.30,
+            metalness: 0.12
         });
         const matClaw = new THREE.MeshStandardMaterial({
             color: 0xfefce8,
-            roughness: 0.22,
-            metalness: 0.30
+            roughness: 0.20,
+            metalness: 0.32
         });
 
         // --- 1. Sleek muscular feline torso + dark charcoal tiger/tabby stripes ---
@@ -936,16 +1057,27 @@
         haunch.castShadow = true;
         catRoot.add(haunch);
 
-        // Warm cream belly & chest ruff
+        // Warm cream belly & fluffy layered cream chest ruff
         const belly = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 14), matBelly);
         belly.scale.set(0.85, 0.55, 2.25);
         belly.position.set(0, 0.38, 0.0);
         catRoot.add(belly);
 
-        const chestRuff = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), matBelly);
-        chestRuff.scale.set(0.90, 1.05, 0.72);
-        chestRuff.position.set(0, 0.52, 0.48);
-        catRoot.add(chestRuff);
+        const ruffSpecs = [
+            { x:  0.00, y: 0.62, z: 0.47, rx: 0.96, ry: 0.92, rz: 0.76, r: 0.21 },
+            { x:  0.00, y: 0.50, z: 0.52, rx: 0.88, ry: 0.96, rz: 0.70, r: 0.19 },
+            { x:  0.00, y: 0.39, z: 0.50, rx: 0.72, ry: 0.82, rz: 0.64, r: 0.15 },
+            { x:  0.14, y: 0.56, z: 0.44, rx: 0.76, ry: 0.92, rz: 0.68, r: 0.16 },
+            { x: -0.14, y: 0.56, z: 0.44, rx: 0.76, ry: 0.92, rz: 0.68, r: 0.16 }
+        ];
+        for (let rf = 0; rf < ruffSpecs.length; rf++) {
+            const rs = ruffSpecs[rf];
+            const ruffPuff = new THREE.Mesh(new THREE.SphereGeometry(rs.r, 16, 14), matBelly);
+            ruffPuff.scale.set(rs.rx, rs.ry, rs.rz);
+            ruffPuff.position.set(rs.x, rs.y, rs.z);
+            ruffPuff.castShadow = true;
+            catRoot.add(ruffPuff);
+        }
 
         // Bold charcoal stripes wrapping over back and flanks
         for (let st = 0; st < 6; st++) {
@@ -1037,19 +1169,26 @@
             headGroup.add(fStripe);
         }
 
-        // Sculpted feline whisker pads & chin
+        // Sculpted soft feline whisker pads, dimples, whiskers & chin
         for (let s = -1; s <= 1; s += 2) {
-            const muzzlePad = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), matBelly);
-            muzzlePad.scale.set(1.05, 0.85, 1.05);
-            muzzlePad.position.set(s * 0.068, -0.055, 0.205);
+            const muzzlePad = new THREE.Mesh(new THREE.SphereGeometry(0.088, 16, 14), matBelly);
+            muzzlePad.scale.set(1.08, 0.86, 1.06);
+            muzzlePad.position.set(s * 0.068, -0.056, 0.208);
             headGroup.add(muzzlePad);
 
-            // 3 long white whiskers fanning out from each whisker pad
+            // Tiny soft whisker-pore dimples on each pad
+            for (let p = 0; p < 3; p++) {
+                const pore = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 6), matStripe);
+                pore.position.set(s * (0.088 + p * 0.014), -0.052 + (p - 1) * 0.018, 0.285 - p * 0.008);
+                headGroup.add(pore);
+            }
+
+            // 3 long graceful white whiskers fanning out from each whisker pad
             for (let w = -1; w <= 1; w++) {
-                const whisker = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.002, 0.34, 6), matWhisker);
+                const whisker = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0018, 0.36, 6), matWhisker);
                 whisker.rotation.z = Math.PI / 2 - s * (0.14 + w * 0.12);
                 whisker.rotation.y = -s * (0.18 - w * 0.06);
-                whisker.position.set(s * 0.22, -0.055 + w * 0.024, 0.22);
+                whisker.position.set(s * 0.23, -0.055 + w * 0.024, 0.22);
                 headGroup.add(whisker);
             }
 
@@ -1060,81 +1199,118 @@
             headGroup.add(fang);
         }
 
-        const chin = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), matBelly);
+        const chin = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 12), matBelly);
         chin.scale.set(1.12, 0.72, 0.92);
         chin.position.set(0, -0.115, 0.195);
         headGroup.add(chin);
 
-        // Triangular cat nose
-        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.048, 3), matNose);
-        nose.rotation.x = Math.PI / 2;
-        nose.rotation.z = Math.PI;
-        nose.position.set(0, -0.018, 0.275);
+        // Sculpted soft feline nose bridge + velvety heart-shaped nose pad + philtrum
+        const noseBridge = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), matCoat);
+        noseBridge.scale.set(0.95, 0.72, 1.35);
+        noseBridge.position.set(0, 0.012, 0.225);
+        headGroup.add(noseBridge);
+
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), matNose);
+        nose.scale.set(1.18, 0.82, 0.76);
+        nose.position.set(0, -0.016, 0.278);
         headGroup.add(nose);
 
-        // Glowing fierce amber eyes with vertical slit black pupils
+        const noseTipLow = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.032, 8), matNose);
+        noseTipLow.rotation.x = Math.PI;
+        noseTipLow.position.set(0, -0.036, 0.282);
+        headGroup.add(noseTipLow);
+
+        // Gorgeous jewel-like glossy emerald-amber eyes with crisp vertical slit pupils & specular highlights
         for (let s = -1; s <= 1; s += 2) {
-            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.054, 16, 16), matAmberEye);
-            eye.scale.set(1.12, 0.92, 0.78);
-            eye.position.set(s * 0.112, 0.055, 0.195);
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.056, 18, 18), matEmeraldIris);
+            eye.scale.set(1.12, 0.94, 0.78);
+            eye.position.set(s * 0.112, 0.056, 0.195);
             eye.rotation.z = -s * 0.14;
             headGroup.add(eye);
 
-            // Vertical fierce feline slit pupil
-            const slit = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), matPupil);
-            slit.scale.set(0.32, 1.15, 0.45);
-            slit.position.set(0, 0, 0.038);
+            // Warm golden-amber inner iris ring around the vertical slit pupil
+            const amberInner = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.009, 8, 18), matAmberEye);
+            amberInner.scale.set(0.92, 1.08, 0.45);
+            amberInner.position.set(0, 0, 0.042);
+            eye.add(amberInner);
+
+            // Crisp vertical feline slit pupil
+            const slit = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), matPupil);
+            slit.scale.set(0.28, 1.18, 0.42);
+            slit.position.set(0, 0, 0.042);
             eye.add(slit);
 
-            const catchDot = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), matCatch);
-            catchDot.position.set(0.016, 0.018, 0.044);
-            eye.add(catchDot);
+            // Glossy transparent corneal dome for realistic jewel-like sheen
+            const cornea = new THREE.Mesh(new THREE.SphereGeometry(0.060, 18, 18), matCornea);
+            cornea.scale.set(1.03, 1.03, 1.08);
+            eye.add(cornea);
 
-            // Pointed triangular feline ears with dark tips & warm pink inner ear
+            // Bright dual specular corneal catchlight highlights
+            const catchBig = new THREE.Mesh(new THREE.SphereGeometry(0.013, 10, 10), matCatch);
+            catchBig.position.set(0.018, 0.020, 0.049);
+            eye.add(catchBig);
+
+            const catchSmall = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 8), matCatch);
+            catchSmall.position.set(-0.015, -0.014, 0.051);
+            eye.add(catchSmall);
+
+            // Pointed triangular feline ears with velvety pink inner ear & cream ear-tuft furnishings
             const earGroup = new THREE.Group();
             earGroup.position.set(s * 0.155, 0.20, -0.02);
             earGroup.rotation.z = -s * 0.24;
             earGroup.rotation.y = s * 0.18;
 
-            const earOuter = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.22, 4), matCoat);
-            earOuter.scale.set(0.88, 1.0, 0.55);
+            const earOuter = new THREE.Mesh(new THREE.ConeGeometry(0.098, 0.23, 5), matCoat);
+            earOuter.scale.set(0.90, 1.0, 0.56);
             earOuter.castShadow = true;
             earGroup.add(earOuter);
 
-            const earInner = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.15, 4), matInnerEar);
-            earInner.scale.set(0.85, 1.0, 0.40);
-            earInner.position.set(0, -0.01, 0.026);
+            const earInner = new THREE.Mesh(new THREE.ConeGeometry(0.066, 0.16, 5), matInnerEar);
+            earInner.scale.set(0.86, 1.0, 0.40);
+            earInner.position.set(0, -0.012, 0.028);
             earGroup.add(earInner);
 
-            const earTip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.07, 4), matStripe);
-            earTip.position.set(0, 0.095, 0);
+            const earFluff = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), matBelly);
+            earFluff.scale.set(1.1, 0.65, 0.65);
+            earFluff.position.set(-s * 0.012, -0.065, 0.038);
+            earGroup.add(earFluff);
+
+            const earTip = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.072, 5), matStripe);
+            earTip.position.set(0, 0.10, 0);
             earGroup.add(earTip);
 
             headGroup.add(earGroup);
         }
 
-        // --- 5. Long swishing striped feline tail (userData.tail) ---
+        // --- 5. Graceful arched striped feline tail with plush tip puff (userData.tail) ---
         const tailGroup = new THREE.Group();
         tailGroup.position.set(0, 0.62, -0.58);
         catRoot.add(tailGroup);
 
         let tPrev = new THREE.Vector3(0, 0, 0);
         const tailPts = [
-            new THREE.Vector3(0.00,  0.08, -0.22),
-            new THREE.Vector3(0.02,  0.22, -0.40),
-            new THREE.Vector3(0.04,  0.40, -0.50),
-            new THREE.Vector3(0.02,  0.56, -0.46),
-            new THREE.Vector3(0.00,  0.66, -0.38)
+            new THREE.Vector3(0.00,  0.10, -0.22),
+            new THREE.Vector3(0.02,  0.28, -0.40),
+            new THREE.Vector3(0.04,  0.48, -0.48),
+            new THREE.Vector3(0.02,  0.66, -0.40),
+            new THREE.Vector3(0.00,  0.76, -0.28)
         ];
         for (let i = 0; i < tailPts.length; i++) {
             const pt = tailPts[i];
             const segMat = (i % 2 === 0) ? matCoat : matStripe;
-            tailGroup.add(pigeonBuilder.makeBoneSegment(tPrev, pt, 0.056 - i * 0.006, 0.050 - i * 0.006, segMat));
+            tailGroup.add(pigeonBuilder.makeBoneSegment(tPrev, pt, 0.058 - i * 0.005, 0.052 - i * 0.005, segMat));
             tPrev = pt;
         }
-        const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), matStripe);
-        tailTip.position.copy(tPrev);
-        tailGroup.add(tailTip);
+        // Plush feathery tail tip puff (charcoal base + soft cream tip plume)
+        const tailTipBase = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), matStripe);
+        tailTipBase.scale.set(0.95, 1.15, 1.25);
+        tailTipBase.position.copy(tPrev);
+        tailGroup.add(tailTipBase);
+
+        const tailTipPuff = new THREE.Mesh(new THREE.SphereGeometry(0.050, 12, 10), matBelly);
+        tailTipPuff.scale.set(0.90, 1.10, 1.25);
+        tailTipPuff.position.copy(tPrev).add(new THREE.Vector3(0, 0.035, 0.042));
+        tailGroup.add(tailTipPuff);
 
         g.userData.tail = tailGroup;
         g.userData.head = headGroup;

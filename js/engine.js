@@ -12,11 +12,14 @@ const engine = {
 
     mineBlock: null,
     mineHalos: [],
+    skyDome: null,
     groundMesh: null,
     pedestalMesh: null,
     envGroup: null,
     envRocks: [],
     envCrystals: [],
+    envPylons: [],
+    envPebbles: [],
     ambientMotes: null,
     ambientMoteData: [],
 
@@ -97,6 +100,15 @@ const engine = {
     _horrorHemiSkyColor: new THREE.Color(0x281620),
     _horrorHemiGroundColor: new THREE.Color(0x0c060a),
     _horrorCrystalColor: new THREE.Color(0x64748b),
+    _horrorSkyTopColor: new THREE.Color(0x090307),
+    _horrorSkyHorizonColor: new THREE.Color(0x36101b),
+    _horrorSkyBottomColor: new THREE.Color(0x0b0508),
+    _normalSunColor: new THREE.Color(0xfff4d6),
+    _horrorSunColor: new THREE.Color(0x7f1d1d),
+    _tmpSkyTop: new THREE.Color(),
+    _tmpSkyHorizon: new THREE.Color(),
+    _tmpSkyBottom: new THREE.Color(),
+    _tmpSunColor: new THREE.Color(),
     _fireColorYellow: new THREE.Color(0xfff3a0),
     _fireColorOrange: new THREE.Color(0xff7b00),
     _fireColorRed: new THREE.Color(0xdc2626),
@@ -133,9 +145,12 @@ const engine = {
             this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
             this.renderer.shadowMap.enabled = true;
             this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            if (THREE.sRGBEncoding !== undefined) {
+                this.renderer.outputEncoding = THREE.sRGBEncoding;
+            }
             if (THREE.ACESFilmicToneMapping !== undefined) {
                 this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-                this.renderer.toneMappingExposure = 1.1;
+                this.renderer.toneMappingExposure = 1.16;
             }
             container.appendChild(this.renderer.domElement);
 
@@ -157,6 +172,7 @@ const engine = {
                 engine.camera.lookAt(0, 1.0, -0.6);
 
                 engine.setupLighting();
+                engine.setupSkyDome();
                 engine.setupEnvironment();
                 engine.buildMine(GAME_STATE.currentMine || 0);
                 engine.loadSquad(GAME_STATE.equipped || ['base']);
@@ -561,6 +577,107 @@ const engine = {
         this.scene.add(this.crystalLight);
     },
 
+    setupSkyDome: function () {
+        if (!this.scene) return;
+        const defaultMine = MINES[0] || { skyTop: 0x0f172a, skyBottom: 0x60a5fa, groundBase: '#111827' };
+
+        const skyGeo = new THREE.SphereGeometry(68, 32, 20);
+        const skyMat = new THREE.ShaderMaterial({
+            side: THREE.BackSide,
+            depthWrite: false,
+            fog: false,
+            uniforms: {
+                uTopColor: { value: new THREE.Color(defaultMine.skyTop || 0x0f172a) },
+                uHorizonColor: { value: new THREE.Color(defaultMine.skyBottom || 0x60a5fa) },
+                uBottomColor: { value: new THREE.Color(defaultMine.groundBase || 0x111827) },
+                uSunDir: { value: new THREE.Vector3(0.42, 0.38, -0.82).normalize() },
+                uSunColor: { value: new THREE.Color(0xfff4d6) },
+                uTime: { value: 0.0 },
+                uStarIntensity: { value: 0.25 }
+            },
+            vertexShader: [
+                'varying vec3 vWorldDir;',
+                'void main() {',
+                '    vWorldDir = normalize(position);',
+                '    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+                '}'
+            ].join('\n'),
+            fragmentShader: [
+                'uniform vec3 uTopColor;',
+                'uniform vec3 uHorizonColor;',
+                'uniform vec3 uBottomColor;',
+                'uniform vec3 uSunDir;',
+                'uniform vec3 uSunColor;',
+                'uniform float uTime;',
+                'uniform float uStarIntensity;',
+                'varying vec3 vWorldDir;',
+                '',
+                'float hash31(vec3 p) {',
+                '    p = fract(p * 0.1031);',
+                '    p += dot(p, p.yzx + 33.33);',
+                '    return fract((p.x + p.y) * p.z);',
+                '}',
+                '',
+                'void main() {',
+                '    vec3 dir = normalize(vWorldDir);',
+                '    float h = clamp(dir.y, -1.0, 1.0);',
+                '',
+                '    // Smooth atmospheric zenith -> horizon -> nadir gradient',
+                '    vec3 col;',
+                '    if (h >= 0.0) {',
+                '        float t = pow(h, 0.56);',
+                '        col = mix(uHorizonColor, uTopColor, t);',
+                '    } else {',
+                '        float t = pow(-h, 0.45);',
+                '        col = mix(uHorizonColor, uBottomColor, t);',
+                '    }',
+                '',
+                '    // Subtle atmospheric horizon scattering glow',
+                '    float horizonGlow = exp(-abs(h) * 6.5) * 0.18;',
+                '    col += uHorizonColor * horizonGlow;',
+                '',
+                '    // Subtle procedural drifting sky shimmer / high-altitude wisps',
+                '    float skyMask = smoothstep(0.02, 0.45, dir.y);',
+                '    float w1 = sin(dir.x * 5.2 + dir.z * 3.7 + uTime * 0.18);',
+                '    float w2 = cos(dir.z * 6.4 - dir.x * 4.1 - uTime * 0.13);',
+                '    float shimmer = smoothstep(0.15, 1.0, (w1 * w2) * 0.5 + 0.5);',
+                '    col += mix(uHorizonColor, uSunColor, 0.35) * shimmer * skyMask * 0.085;',
+                '',
+                '    // Glowing sun/moon disc & Mie-like solar halo',
+                '    vec3 sunD = normalize(uSunDir);',
+                '    float sunDot = max(dot(dir, sunD), 0.0);',
+                '    float aboveHorizon = smoothstep(-0.08, 0.12, dir.y);',
+                '    float sunDisc = smoothstep(0.9968, 0.9992, sunDot);',
+                '    float sunCorona = pow(sunDot, 42.0) * 0.52;',
+                '    float mieHalo = pow(sunDot, 6.0) * 0.22;',
+                '    col += uSunColor * (sunDisc * 1.15 + sunCorona + mieHalo) * aboveHorizon;',
+                '',
+                '    // Crisp twinkling starfield in cosmic & dark mines',
+                '    if (uStarIntensity > 0.01 && dir.y > 0.02) {',
+                '        vec3 starCell = floor(dir * 165.0);',
+                '        float rnd = hash31(starCell);',
+                '        if (rnd > 0.992) {',
+                '            vec3 cellCenter = normalize(starCell + 0.5);',
+                '            float d = length(dir - cellCenter) * 165.0;',
+                '            float pin = smoothstep(0.42, 0.05, d);',
+                '            float twinkle = 0.55 + 0.45 * sin(uTime * (2.2 + rnd * 4.5) + rnd * 90.0);',
+                '            float starMask = smoothstep(0.04, 0.32, dir.y);',
+                '            vec3 starCol = mix(vec3(0.82, 0.92, 1.0), vec3(1.0, 0.95, 0.85), fract(rnd * 37.0));',
+                '            col += starCol * pin * twinkle * starMask * uStarIntensity * 1.35;',
+                '        }',
+                '    }',
+                '',
+                '    gl_FragColor = vec4(col, 1.0);',
+                '}'
+            ].join('\n')
+        });
+
+        this.skyDome = new THREE.Mesh(skyGeo, skyMat);
+        this.skyDome.frustumCulled = false;
+        this.skyDome.renderOrder = -1;
+        this.scene.add(this.skyDome);
+    },
+
     _getGroundTexture: function (baseColor, accentColor) {
         let tex = null;
         if (typeof texGen !== 'undefined' && texGen && typeof texGen.generateGround === 'function') {
@@ -596,13 +713,30 @@ const engine = {
             ambientParticle: 0x7dd3fc
         };
 
-        // Sculpted circular mining arena ground
+        // Sculpted circular mining arena ground with procedural bump relief
+        const hasBump = (typeof texGen !== 'undefined' && texGen && typeof texGen.generateBumpMap === 'function');
+        const groundBump = hasBump ? texGen.generateBumpMap('ground') : null;
+        if (groundBump) {
+            groundBump.wrapS = THREE.RepeatWrapping;
+            groundBump.wrapT = THREE.RepeatWrapping;
+            groundBump.repeat.set(10, 10);
+        }
+        const rockBump = hasBump ? texGen.generateBumpMap('rock') : null;
+        if (rockBump) {
+            rockBump.wrapS = THREE.RepeatWrapping;
+            rockBump.wrapT = THREE.RepeatWrapping;
+            rockBump.repeat.set(2, 2);
+        }
+
         const groundGeo = new THREE.CircleGeometry(46, 48);
         const groundTex = this._getGroundTexture(defaultMine.groundBase, defaultMine.groundAccent);
         const groundMat = new THREE.MeshStandardMaterial({
             map: groundTex,
-            roughness: 0.92,
-            metalness: 0.05
+            bumpMap: groundBump,
+            bumpScale: 0.12,
+            roughness: 0.90,
+            metalness: 0.06,
+            envMapIntensity: 0.45
         });
         this.groundMesh = new THREE.Mesh(groundGeo, groundMat);
         this.groundMesh.rotation.x = -Math.PI / 2;
@@ -613,8 +747,11 @@ const engine = {
         const pedestalGeo = new THREE.CylinderGeometry(2.3, 2.85, 0.24, 8);
         const pedestalMat = new THREE.MeshStandardMaterial({
             color: defaultMine.rockColor,
-            roughness: 0.85,
-            metalness: 0.18,
+            bumpMap: rockBump,
+            bumpScale: 0.16,
+            roughness: 0.82,
+            metalness: 0.20,
+            envMapIntensity: 0.65,
             flatShading: true
         });
         this.pedestalMesh = new THREE.Mesh(pedestalGeo, pedestalMat);
@@ -623,16 +760,21 @@ const engine = {
         this.pedestalMesh.castShadow = true;
         this.scene.add(this.pedestalMesh);
 
-        // Perimeter ring of rocky outcrops & glowing background crystal spires
+        // Perimeter ring of rocky outcrops, glowing crystal spires, arena pylons & scattered pebbles
         this.envGroup = new THREE.Group();
         this.envRocks = [];
         this.envCrystals = [];
+        this.envPylons = [];
+        this.envPebbles = [];
 
         const rockGeo = new THREE.DodecahedronGeometry(1.0, 0);
         const rockMat = new THREE.MeshStandardMaterial({
             color: defaultMine.rockColor,
-            roughness: 0.88,
-            metalness: 0.18,
+            bumpMap: rockBump,
+            bumpScale: 0.16,
+            roughness: 0.86,
+            metalness: 0.20,
+            envMapIntensity: 0.65,
             flatShading: true
         });
 
@@ -661,9 +803,12 @@ const engine = {
         const spireMat = new THREE.MeshStandardMaterial({
             color: defaultMine.crystalColor,
             emissive: defaultMine.crystalColor,
-            emissiveIntensity: 0.38,
-            roughness: 0.15,
-            metalness: 0.75,
+            emissiveIntensity: 0.42,
+            roughness: 0.08,
+            metalness: 0.22,
+            envMapIntensity: 1.75,
+            transparent: true,
+            opacity: 0.92,
             flatShading: true
         });
 
@@ -690,6 +835,104 @@ const engine = {
                 this.envCrystals.push(spire);
             }
             this.envGroup.add(cluster);
+        }
+
+        // 6 subtle glowing crystal-tipped arena pylons framing the mining arena
+        const pylonBaseGeo = new THREE.CylinderGeometry(0.24, 0.36, 1.35, 6);
+        const pylonCollarGeo = new THREE.CylinderGeometry(0.30, 0.28, 0.14, 6);
+        const pylonTipGeo = new THREE.OctahedronGeometry(0.26, 0);
+        const pylonCollarMat = new THREE.MeshStandardMaterial({
+            color: 0x334155,
+            roughness: 0.32,
+            metalness: 0.82,
+            envMapIntensity: 1.2
+        });
+        const pylonTipMat = new THREE.MeshStandardMaterial({
+            color: defaultMine.crystalColor,
+            emissive: defaultMine.crystalColor,
+            emissiveIntensity: 0.65,
+            roughness: 0.08,
+            metalness: 0.22,
+            envMapIntensity: 1.85,
+            transparent: true,
+            opacity: 0.92,
+            flatShading: true
+        });
+        const pylonCoreMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.85
+        });
+
+        const pylonCount = 6;
+        for (let i = 0; i < pylonCount; i++) {
+            const angle = (i / pylonCount) * Math.PI * 2 + Math.PI / 6;
+            const radius = 8.85;
+            const pylon = new THREE.Group();
+            pylon.position.set(
+                Math.sin(angle) * radius,
+                0,
+                Math.cos(angle) * radius - 2.0
+            );
+            pylon.rotation.y = angle;
+
+            const shaft = new THREE.Mesh(pylonBaseGeo, rockMat);
+            shaft.position.y = 0.68;
+            shaft.castShadow = true;
+            shaft.receiveShadow = true;
+            pylon.add(shaft);
+
+            const collar = new THREE.Mesh(pylonCollarGeo, pylonCollarMat);
+            collar.position.y = 1.38;
+            collar.castShadow = true;
+            pylon.add(collar);
+
+            const tip = new THREE.Mesh(pylonTipGeo, pylonTipMat);
+            tip.scale.set(0.85, 1.55, 0.85);
+            tip.position.y = 1.82;
+            tip.castShadow = true;
+            pylon.add(tip);
+
+            const tipCore = new THREE.Mesh(pylonTipGeo, pylonCoreMat);
+            tipCore.scale.set(0.42, 0.82, 0.42);
+            tipCore.position.y = 1.82;
+            pylon.add(tipCore);
+
+            pylon.userData = { tip: tip, tipCore: tipCore, phase: i * 1.05 };
+            this.envGroup.add(pylon);
+            this.envPylons.push(pylon);
+        }
+
+        // Small scattered mineral pebbles & crystal flecks around the stone dais
+        const pebbleGeo = new THREE.DodecahedronGeometry(0.14, 0);
+        const pebbleCrystalMat = new THREE.MeshStandardMaterial({
+            color: defaultMine.crystalColor,
+            emissive: defaultMine.crystalColor,
+            emissiveIntensity: 0.35,
+            roughness: 0.1,
+            metalness: 0.25,
+            envMapIntensity: 1.7,
+            flatShading: true
+        });
+        const pebbleCount = 26;
+        for (let i = 0; i < pebbleCount; i++) {
+            const angle = (i / pebbleCount) * Math.PI * 2 + ((i * 37) % 10) * 0.04;
+            const radius = 2.68 + ((i * 19) % 17) * 0.065;
+            const isCrystalFleck = (i % 4 === 0);
+            const pebble = new THREE.Mesh(pebbleGeo, isCrystalFleck ? pebbleCrystalMat : rockMat);
+            const sc = isCrystalFleck ? (0.45 + (i % 3) * 0.2) : (0.65 + (i % 4) * 0.28);
+            pebble.scale.set(sc * 1.15, sc * 0.65, sc * 0.95);
+            pebble.position.set(
+                Math.cos(angle) * radius,
+                sc * 0.06,
+                Math.sin(angle) * radius - 2.5
+            );
+            pebble.rotation.set((i * 1.3) % 3.14, (i * 2.1) % 6.28, (i * 0.7) % 3.14);
+            pebble.receiveShadow = true;
+            pebble.castShadow = true;
+            pebble.userData = { isCrystalFleck: isCrystalFleck };
+            this.envGroup.add(pebble);
+            this.envPebbles.push(pebble);
         }
 
         this.scene.add(this.envGroup);
@@ -754,6 +997,11 @@ const engine = {
         }
         this.mineHalos = [];
 
+        // Update PBR Environment Reflection Map to match current mine's sky
+        if (this.renderer && typeof texGen !== 'undefined' && texGen && typeof texGen.generateEnvMap === 'function') {
+            this.scene.environment = texGen.generateEnvMap(this.renderer, mineData.skyTop, mineData.skyBottom, 0x111827);
+        }
+
         // Update lighting & atmosphere colors
         if (this.dirLight) this.dirLight.color.setHex(mineData.lightOffset || 0xffffff);
         if (this.hemiLight) {
@@ -772,7 +1020,7 @@ const engine = {
             this.groundMesh.material.needsUpdate = true;
         }
 
-        // Update pedestal, perimeter rocks, and background crystal spires
+        // Update pedestal, perimeter rocks, background crystal spires, pylons & crystal pebbles
         if (this.pedestalMesh && this.pedestalMesh.material) {
             this.pedestalMesh.material.color.setHex(mineData.rockColor);
         }
@@ -783,17 +1031,38 @@ const engine = {
             this.envCrystals[0].material.color.setHex(mineData.crystalColor);
             this.envCrystals[0].material.emissive.setHex(mineData.crystalColor);
         }
+        if (this.envPylons.length > 0 && this.envPylons[0].userData && this.envPylons[0].userData.tip) {
+            const pTipMat = this.envPylons[0].userData.tip.material;
+            if (pTipMat) {
+                pTipMat.color.setHex(mineData.crystalColor);
+                pTipMat.emissive.setHex(mineData.crystalColor);
+            }
+        }
+        for (let i = 0; i < this.envPebbles.length; i++) {
+            const pb = this.envPebbles[i];
+            if (pb.userData && pb.userData.isCrystalFleck && pb.material) {
+                pb.material.color.setHex(mineData.crystalColor);
+                pb.material.emissive.setHex(mineData.crystalColor);
+                break; // Shared material across crystal flecks
+            }
+        }
         if (this.ambientMotes && this.ambientMotes.material) {
             this.ambientMotes.material.color.setHex(mineData.ambientParticle || mineData.crystalColor);
         }
 
-        // Build upgraded multifaceted Mine Block
+        // Build upgraded multifaceted Mine Block with procedural rock bump & jewel-like crystals
         this.mineBlock = new THREE.Group();
 
+        const rockBump = (typeof texGen !== 'undefined' && texGen && typeof texGen.generateBumpMap === 'function')
+            ? texGen.generateBumpMap('rock')
+            : null;
         const rockMat = new THREE.MeshStandardMaterial({
             color: mineData.rockColor,
+            bumpMap: rockBump,
+            bumpScale: 0.16,
             roughness: 0.72,
             metalness: 0.28,
+            envMapIntensity: 0.7,
             flatShading: true
         });
 
@@ -822,18 +1091,32 @@ const engine = {
             this.mineBlock.add(sub);
         }
 
-        // Glowing emissive crystal clusters protruding radially from the rock core
-        const crystalGeo = new THREE.ConeGeometry(0.36, 1.55, 5);
+        // Jewel-like glossy multi-faceted crystals with inner glowing crystal cores
+        const crystalGeo = new THREE.ConeGeometry(0.36, 1.55, 6);
         const crystalMat = new THREE.MeshStandardMaterial({
             color: mineData.crystalColor,
             emissive: mineData.crystalColor,
             emissiveIntensity: 0.45,
-            roughness: 0.12,
-            metalness: 0.85,
+            roughness: 0.08,
+            metalness: 0.22,
+            envMapIntensity: 1.85,
             transparent: true,
             opacity: 0.92,
             flatShading: true
         });
+
+        const innerCoreMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.78,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+
+        // Luminous inner crystal heart nestled inside the mine core
+        const heartCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 0), innerCoreMat);
+        heartCrystal.position.set(0, 1.18, 0);
+        this.mineBlock.add(heartCrystal);
 
         const crystalCount = 11;
         for (let i = 0; i < crystalCount; i++) {
@@ -852,6 +1135,13 @@ const engine = {
             crystal.position.y += 1.1;
             crystal.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
             crystal.castShadow = true;
+
+            // Inner glowing crystal core prism
+            const innerPrism = new THREE.Mesh(crystalGeo, innerCoreMat);
+            innerPrism.scale.set(0.46, 0.58, 0.46);
+            innerPrism.position.y = -0.14;
+            crystal.add(innerPrism);
+
             this.mineBlock.add(crystal);
         }
 
@@ -3204,8 +3494,9 @@ const engine = {
             }
         }
 
-        // Dynamic sky & fog color blending + Smoky Dark Horror Fog World Transformation
-        const targetMine = MINES[GAME_STATE.currentMine || 0] || MINES[0];
+        // Dynamic sky dome, fog color blending + Smoky Dark Horror Fog World Transformation
+        const targetMineIdx = GAME_STATE.currentMine || 0;
+        const targetMine = MINES[targetMineIdx] || MINES[0];
         if (this.scene && this.scene.background) {
             const cycle = (Math.sin(time * 0.06) + 1) * 0.5;
             this._tmpColorA.setHex(targetMine.skyTop);
@@ -3218,6 +3509,58 @@ const engine = {
             if (this.scene.fog) {
                 this.scene.fog.color.copy(this.scene.background);
                 this.scene.fog.density = this._normalFogDensity + (0.026 - this._normalFogDensity) * this.darkWorldBlend;
+            }
+        }
+
+        // Update procedural atmospheric sky dome smoothly
+        if (this.skyDome && this.skyDome.material && this.skyDome.material.uniforms) {
+            if (this.camera) {
+                this.skyDome.position.copy(this.camera.position);
+            }
+            const u = this.skyDome.material.uniforms;
+            u.uTime.value = time;
+
+            const skyLerp = Math.min(1, delta * 3.5);
+            this._tmpSkyTop.setHex(targetMine.skyTop);
+            this._tmpSkyHorizon.setHex(targetMine.skyBottom);
+            this._tmpSkyBottom.set(targetMine.groundBase || '#111827');
+            this._tmpSunColor.copy(this._normalSunColor);
+
+            // Bright twinkling stars in cosmic / dark / starlight / aether mines
+            const topLum = this._tmpSkyTop.r * 0.299 + this._tmpSkyTop.g * 0.587 + this._tmpSkyTop.b * 0.114;
+            let targetStars = (targetMineIdx === 5 || targetMineIdx === 9 || targetMineIdx === 11)
+                ? 0.95
+                : (topLum < 0.09 ? 0.72 : (topLum < 0.16 ? 0.42 : 0.18));
+
+            if (this.darkWorldBlend > 0.005) {
+                const hb = this.darkWorldBlend;
+                this._tmpSkyTop.lerp(this._horrorSkyTopColor, hb);
+                this._tmpSkyHorizon.lerp(this._horrorSkyHorizonColor, hb);
+                this._tmpSkyBottom.lerp(this._horrorSkyBottomColor, hb);
+                this._tmpSunColor.lerp(this._horrorSunColor, hb);
+                targetStars *= (1 - hb * 0.85);
+            }
+
+            u.uTopColor.value.lerp(this._tmpSkyTop, skyLerp);
+            u.uHorizonColor.value.lerp(this._tmpSkyHorizon, skyLerp);
+            u.uBottomColor.value.lerp(this._tmpSkyBottom, skyLerp);
+            u.uSunColor.value.lerp(this._tmpSunColor, skyLerp);
+            u.uStarIntensity.value += (targetStars - u.uStarIntensity.value) * skyLerp;
+        }
+
+        // Subtle hover/spin shimmer on the 6 arena pylon crystal tips
+        if (this.envPylons && this.envPylons.length > 0) {
+            for (let i = 0; i < this.envPylons.length; i++) {
+                const pud = this.envPylons[i].userData;
+                if (pud && pud.tip) {
+                    const hoverY = 1.82 + Math.sin(time * 2.1 + pud.phase) * 0.055;
+                    pud.tip.position.y = hoverY;
+                    pud.tip.rotation.y = time * 0.65 + pud.phase;
+                    if (pud.tipCore) {
+                        pud.tipCore.position.y = hoverY;
+                        pud.tipCore.rotation.y = -time * 0.9 + pud.phase;
+                    }
+                }
             }
         }
 

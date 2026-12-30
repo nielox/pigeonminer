@@ -27,6 +27,10 @@ const enchantedBuilder = {
     },
 
     // --- PROCEDURAL TEXTURE HELPERS (CACHED) ---
+    _getBump: function(kind) {
+        return (typeof texGen !== 'undefined' && texGen.generateBumpMap) ? texGen.generateBumpMap(kind) : null;
+    },
+
     _getCachedTex: function(key, drawFn) {
         if (this._texCache[key]) return this._texCache[key];
         const canvas = document.createElement('canvas');
@@ -276,44 +280,76 @@ const enchantedBuilder = {
         const overallScale = opts.scale || 1.0;
 
         const scaleTex = texGen.generateScale(scaleBase, scaleEdge, isMagma);
+        const scaleBump = this._getBump('scale');
         const matScale = new THREE.MeshStandardMaterial({
             map: scaleTex,
-            roughness: isMagma ? 0.42 : 0.48,
-            metalness: isMagma ? 0.35 : 0.38,
+            bumpMap: scaleBump,
+            bumpScale: 0.055,
+            envMapIntensity: 1.55,
+            roughness: isMagma ? 0.36 : 0.40,
+            metalness: isMagma ? 0.42 : 0.46,
             emissive: emissive,
             emissiveIntensity: emissiveIntensity
         });
         const matBelly = new THREE.MeshStandardMaterial({
             color: bellyColor,
-            roughness: 0.32,
-            metalness: 0.35,
+            roughness: 0.24,
+            metalness: 0.48,
+            envMapIntensity: 1.45,
             emissive: emissive,
-            emissiveIntensity: emissiveIntensity * 0.4
+            emissiveIntensity: emissiveIntensity * 0.42
         });
         const matMane = new THREE.MeshStandardMaterial({
             color: maneColor,
-            roughness: 0.55,
-            metalness: 0.18,
+            roughness: 0.44,
+            metalness: 0.24,
+            envMapIntensity: 1.35,
             emissive: maneColor,
-            emissiveIntensity: isMagma ? 0.55 : 0.25
+            emissiveIntensity: isMagma ? 0.62 : 0.32
+        });
+        const matSilkFin = new THREE.MeshStandardMaterial({
+            color: maneColor,
+            emissive: maneColor,
+            emissiveIntensity: isMagma ? 0.78 : 0.48,
+            roughness: 0.18,
+            metalness: 0.28,
+            envMapIntensity: 1.6,
+            transparent: true,
+            opacity: 0.78,
+            side: THREE.DoubleSide
         });
         const matHorn = new THREE.MeshStandardMaterial({
             color: hornColor,
-            roughness: 0.22,
-            metalness: 0.72,
+            roughness: 0.16,
+            metalness: 0.82,
+            envMapIntensity: 1.75,
             emissive: hornColor,
-            emissiveIntensity: 0.18
+            emissiveIntensity: 0.24
         });
         const matEye = new THREE.MeshStandardMaterial({
             color: eyeColor,
             emissive: eyeColor,
-            emissiveIntensity: 1.35,
-            roughness: 0.08
+            emissiveIntensity: 1.55,
+            roughness: 0.06,
+            metalness: 0.22,
+            envMapIntensity: 1.8
         });
+        const matCornea = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.02,
+            metalness: 0.14,
+            envMapIntensity: 2.4,
+            transparent: true,
+            opacity: 0.36,
+            depthWrite: false
+        });
+        const matPupil = new THREE.MeshBasicMaterial({ color: 0x05050a });
+        const matCatch = new THREE.MeshBasicMaterial({ color: 0xffffff });
         const matClaw = new THREE.MeshStandardMaterial({
             color: 0xfef3c7,
-            roughness: 0.25,
-            metalness: 0.4
+            roughness: 0.22,
+            metalness: 0.48,
+            envMapIntensity: 1.4
         });
 
         // --- 14 ARTICULATED S-CURVED SERPENTINE BODY SEGMENTS ---
@@ -330,6 +366,20 @@ const enchantedBuilder = {
         const segGeo = new THREE.SphereGeometry(1, 18, 14);
         const bellyGeo = new THREE.CylinderGeometry(0.95, 0.95, 0.45, 14);
         const spineManeGeo = new THREE.ConeGeometry(0.085, 0.34, 8);
+
+        // Sculpted curved silk-like dorsal fin ribbon geometry shared across spine segments
+        const finRibbonShape = new THREE.Shape();
+        finRibbonShape.moveTo(0, 0);
+        finRibbonShape.quadraticCurveTo(0.06, 0.18, 0.24, 0.30);
+        finRibbonShape.quadraticCurveTo(0.38, 0.36, 0.46, 0.22);
+        finRibbonShape.quadraticCurveTo(0.30, 0.16, 0.22, 0.02);
+        finRibbonShape.closePath();
+        const finRibbonGeo = new THREE.ExtrudeGeometry(finRibbonShape, {
+            depth: 0.012,
+            bevelEnabled: false,
+            curveSegments: 10
+        });
+        finRibbonGeo.translate(0, 0, -0.006);
 
         for (let i = 0; i < segCount; i++) {
             const t = i / (segCount - 1);
@@ -368,6 +418,26 @@ const enchantedBuilder = {
             mane.rotation.x = -0.68;
             mane.castShadow = true;
             segGroup.add(mane);
+
+            // Layered translucent silk-like dorsal fin ribbons sweeping backward along the spine
+            const silkFin = new THREE.Mesh(finRibbonGeo, matSilkFin);
+            const fScale = (1.12 - t * 0.48) * (0.92 + Math.sin(i * 0.9) * 0.14);
+            silkFin.scale.set(fScale, fScale, 1.0);
+            silkFin.rotation.y = Math.PI / 2;
+            silkFin.position.set(0, r * 0.82, 0.02);
+            segGroup.add(silkFin);
+
+            // Delicate twin flanking silk fin accents on upper/mid segments
+            if (i < segCount - 2) {
+                for (let fs = -1; fs <= 1; fs += 2) {
+                    const sideRibbon = new THREE.Mesh(finRibbonGeo, matSilkFin);
+                    sideRibbon.scale.set(fScale * 0.65, fScale * 0.62, 0.8);
+                    sideRibbon.rotation.y = Math.PI / 2 + fs * 0.22;
+                    sideRibbon.rotation.z = fs * 0.32;
+                    sideRibbon.position.set(fs * r * 0.28, r * 0.74, -0.02);
+                    segGroup.add(sideRibbon);
+                }
+            }
 
             group.add(segGroup);
         }
@@ -420,11 +490,22 @@ const enchantedBuilder = {
         headGroup.add(mouthAnchor);
         group.userData.mouthAnchor = mouthAnchor;
 
-        // Fierce glowing eyes + sculpted brow ridges
+        // Fierce glowing eyes with glossy corneal domes + sculpted brow ridges
         for (let s = -1; s <= 1; s += 2) {
-            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 12), matEye);
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 16), matEye);
             eye.position.set(s * 0.18, 0.10, 0.18);
             headGroup.add(eye);
+
+            const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.072, 0.024), matPupil);
+            pupil.position.set(s * 0.032, 0, 0.044);
+            eye.add(pupil);
+
+            const cornea = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), matCornea);
+            eye.add(cornea);
+
+            const catchLight = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), matCatch);
+            catchLight.position.set(s * 0.032, 0.024, 0.048);
+            eye.add(catchLight);
 
             const brow = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.22), matMane);
             brow.position.set(s * 0.19, 0.17, 0.16);
@@ -433,18 +514,36 @@ const enchantedBuilder = {
             headGroup.add(brow);
         }
 
-        // Two long flowing curved Chinese dragon whiskers
+        // Two long flowing curved Chinese dragon whiskers with ornate metallic golden/crystal spiral curls
         for (let s = -1; s <= 1; s += 2) {
             const wCurve = new THREE.CatmullRomCurve3([
                 new THREE.Vector3(s * 0.14, -0.01, 0.50),
                 new THREE.Vector3(s * 0.38, 0.06, 0.42),
-                new THREE.Vector3(s * 0.54, -0.06, 0.16),
-                new THREE.Vector3(s * 0.66, 0.08, -0.14),
-                new THREE.Vector3(s * 0.72, 0.02, -0.40)
+                new THREE.Vector3(s * 0.56, -0.05, 0.16),
+                new THREE.Vector3(s * 0.68, 0.10, -0.14),
+                new THREE.Vector3(s * 0.78, 0.04, -0.38),
+                new THREE.Vector3(s * 0.72, 0.16, -0.46),
+                new THREE.Vector3(s * 0.64, 0.11, -0.36)
             ]);
-            const whiskerGeo = new THREE.TubeGeometry(wCurve, 18, 0.016, 6, false);
+            const whiskerGeo = new THREE.TubeGeometry(wCurve, 26, 0.015, 7, false);
             const whisker = new THREE.Mesh(whiskerGeo, matHorn);
             headGroup.add(whisker);
+
+            // Delicate pearl/crystal bead at the curled whisker tip
+            const tipBead = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), matEye);
+            tipBead.position.set(s * 0.64, 0.11, -0.36);
+            headGroup.add(tipBead);
+
+            // Secondary delicate curled cheek whisker tendril
+            const curlCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(s * 0.13, -0.05, 0.44),
+                new THREE.Vector3(s * 0.30, -0.12, 0.34),
+                new THREE.Vector3(s * 0.38, -0.20, 0.18),
+                new THREE.Vector3(s * 0.32, -0.16, 0.10),
+                new THREE.Vector3(s * 0.28, -0.21, 0.16)
+            ]);
+            const curlMesh = new THREE.Mesh(new THREE.TubeGeometry(curlCurve, 18, 0.010, 6, false), matHorn);
+            headGroup.add(curlMesh);
         }
 
         // Branched deer-like golden/crystal antlers
@@ -476,6 +575,48 @@ const enchantedBuilder = {
         headGroup.add(beard);
 
         group.add(headGroup);
+
+        // --- LUMINOUS FLOATING CELESTIAL DRAGON PEARL ---
+        const pearlGroup = new THREE.Group();
+        pearlGroup.position.set(frontPt.x, frontPt.y + 0.02, frontPt.z + 1.08);
+
+        const matPearlCore = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: eyeColor,
+            emissiveIntensity: 2.2,
+            roughness: 0.04,
+            metalness: 0.18,
+            envMapIntensity: 2.2
+        });
+        const matPearlAura = new THREE.MeshBasicMaterial({
+            color: eyeColor,
+            transparent: true,
+            opacity: 0.28,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+
+        const pearlOrb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 22, 18), matPearlCore);
+        pearlGroup.add(pearlOrb);
+
+        const pearlShell = new THREE.Mesh(new THREE.SphereGeometry(0.155, 20, 16), matCornea);
+        pearlGroup.add(pearlShell);
+
+        const pearlAura = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), matPearlAura);
+        pearlGroup.add(pearlAura);
+
+        const pearlRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.012, 10, 32), matHorn);
+        pearlRing1.rotation.x = Math.PI / 2 - 0.35;
+        pearlRing1.rotation.y = 0.25;
+        pearlGroup.add(pearlRing1);
+
+        const pearlRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.008, 8, 28), matSilkFin);
+        pearlRing2.rotation.x = Math.PI / 2 + 0.45;
+        pearlRing2.rotation.y = -0.35;
+        pearlGroup.add(pearlRing2);
+
+        group.add(pearlGroup);
+        group.userData.dragonPearl = pearlGroup;
 
         // --- 4 SHORT MUSCULAR DRAGON LEGS WITH 4-TOED CLAWS ---
         const legAnchors = [

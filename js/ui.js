@@ -871,16 +871,22 @@ const ui = {
         let desc = customDesc;
         if (!desc) {
             desc = `You unboxed a ${data.rarity} pigeon!`;
-            if (type === 'shadow_dragon') desc = '🌙 IMPOSSIBLE! 1 in 10^256 SHADOW DRAGON! x1,000,000 Power!';
-            else if (type === 'ultimate_phoenix') desc = '🔥🦅 IMPOSSIBLE! 1 in 10^256 ULTIMATE PHOENIX! x1,000,000 Power!';
-            else if (type === 'ice_dragon') desc = '❄️🐉 IMPOSSIBLE! 1 in 10^256 ICE DRAGON! x1,000,000 Power!';
-            else if (data.rarity === 'enchanted_ultimate') desc = `✨👑 MYTHICAL! ENCHANTED ULTIMATE ${data.name.toUpperCase()}! x5,000,000 Power!`;
+            if (type === 'ultimate_dragon') desc = '🔥🐉 IMPOSSIBLE! 1 in 99,999,999,999 INFERNO DRAGON! Blazing Sovereign of the Deep Core! x1,000,000 Power!';
+            else if (type === 'shadow_dragon') desc = '🌙🐉 IMPOSSIBLE! 1 in 99,999,999,999 SHADOW DRAGON! Eclipse Sovereign of the Void! x1,000,000 Power!';
+            else if (type === 'ultimate_phoenix') desc = '🔥🦅 IMPOSSIBLE! 1 in 99,999,999,999 ULTIMATE PHOENIX! Eternal Solar Myth Reborn in Flame! x1,000,000 Power!';
+            else if (type === 'ice_dragon') desc = '❄️🐉 IMPOSSIBLE! 1 in 99,999,999,999 ICE DRAGON! Glacial Monarch of Frozen Eternity! x1,000,000 Power!';
+            else if (type === 'e_lava_dragon') desc = '🌋🐉 IMPOSSIBLE! 1 in 99,999,999,999 LAVA DRAGON! Molten Titan of the Enchanted Core! x5,000,000 Power!';
+            else if (type === 'e_river_god') desc = '🌊👑 IMPOSSIBLE! 1 in 99,999,999,999 THE RIVER GOD! Celestial Guardian of Sacred Waters! x5,000,000 Power!';
+            else if (type === 'e_rainbow_dragon') desc = '🌈🐉 IMPOSSIBLE! 1 in 99,999,999,999 THE RAINBOW DRAGON! Prismatic Emperor of Pure Light! x5,000,000 Power!';
+            else if (type === 'e_the_cat') desc = '🐱✨ IMPOSSIBLE! 1 in 99,999,999,999 THE CAT! Cosmic Feline Overlord of All Realms! x5,000,000 Power!';
+            else if (type === 'e_frost_dragon') desc = '🧊🐉 IMPOSSIBLE! 1 in 99,999,999,999 FROST DRAGON! Crystalline Empress of Eternal Winter! x5,000,000 Power!';
+            else if (data.rarity === 'enchanted_ultimate') desc = `✨👑 IMPOSSIBLE! 1 in 99,999,999,999 ENCHANTED ULTIMATE ${data.name.toUpperCase()}! x5,000,000 Power!`;
             else if (data.rarity === 'enchanted_silent') desc = `✨🌟 TRANSCENDENT! An Enchanted Silent Pigeon! x250,000 Power!`;
             else if (data.rarity === 'enchanted_legendary') desc = `✨⚡ RADIANT! An Enchanted Legendary Pigeon! x25,000 Power!`;
             else if (data.rarity === 'enchanted_mythic') desc = `✨🔮 MAGICAL! An Enchanted Mythic Pigeon! x5,000 Power!`;
             else if (data.rarity === 'enchanted_rare') desc = `✨💎 SHIMMERING! An Enchanted Rare Pigeon! x750 Power!`;
             else if (data.rarity === 'enchanted_common') desc = `✨🧚 FAIRY MAGIC! An Enchanted Common Pigeon! x250 Power!`;
-            else if (type === 'ultimate_dragon' || data.rarity === 'ultimate') desc = '🔥 IMPOSSIBLE! 1 in 10^256 INFERNO DRAGON! x1,000,000 Power!';
+            else if (data.rarity === 'ultimate') desc = `🔥 IMPOSSIBLE! 1 in 99,999,999,999 ULTIMATE ${data.name.toUpperCase()}! x1,000,000 Power!`;
             else if (type === 'glitch') desc = 'SYSTEM ERROR! GLITCH PIGEON!';
             else if (type === 'sunny') desc = 'THE LEGENDARY WOOD PIGEON! x100 Power!';
             else if (data.rarity === 'silent') desc = 'UNKNOWN ENTITY! A SILENT PIGEON!';

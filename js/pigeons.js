@@ -3,6 +3,11 @@
 
 const pigeonBuilder = {
 
+    // Helper: safely retrieve procedural bump map from texGen if available
+    _getBump: function(kind) {
+        return (typeof texGen !== 'undefined' && texGen.generateBumpMap) ? texGen.generateBumpMap(kind) : null;
+    },
+
     // Helper: create a tapered bone/limb segment connecting two 3D points
     makeBoneSegment: function(p1, p2, r1, r2, mat) {
         const dir = new THREE.Vector3().subVectors(p2, p1);
@@ -2684,72 +2689,104 @@ const pigeonBuilder = {
         dragonRoot.scale.setScalar(1.30);
         pigeonGroup.add(dragonRoot);
 
-        // Iridescent midnight-obsidian / royal-violet dragon scales
+        // Iridescent midnight-sapphire & royal-violet dragon scales with procedural scale bump
         const scaleTex = texGen.generateScale('#160a2c', '#060210', false);
+        const scaleBump = this._getBump('scale');
         const matScales = new THREE.MeshStandardMaterial({
             map: scaleTex,
-            color: 0x1e1038,
-            roughness: 0.32,
-            metalness: 0.45,
-            emissive: 0x1e0b3a,
-            emissiveIntensity: 0.50
+            bumpMap: scaleBump,
+            bumpScale: 0.05,
+            envMapIntensity: 1.6,
+            color: 0x1e1446,
+            roughness: 0.28,
+            metalness: 0.52,
+            emissive: 0x241052,
+            emissiveIntensity: 0.54
         });
         const matBelly = new THREE.MeshStandardMaterial({
-            color: 0xd8b4fe,
-            roughness: 0.26,
-            metalness: 0.72,
+            color: 0xe2ccff,
+            roughness: 0.22,
+            metalness: 0.76,
+            envMapIntensity: 1.5,
             emissive: 0x3b0764,
-            emissiveIntensity: 0.35
+            emissiveIntensity: 0.36
         });
         const matSilver = new THREE.MeshStandardMaterial({
-            color: 0xe2e8f0,
-            roughness: 0.18,
-            metalness: 0.88,
-            emissive: 0x4c1d95,
-            emissiveIntensity: 0.25
+            color: 0xf1f5f9,
+            roughness: 0.14,
+            metalness: 0.90,
+            envMapIntensity: 1.85,
+            emissive: 0x6d28d9,
+            emissiveIntensity: 0.28
+        });
+        const matPearlMoon = new THREE.MeshStandardMaterial({
+            color: 0xf8fafc,
+            emissive: 0xd8b4fe,
+            emissiveIntensity: 0.78,
+            roughness: 0.12,
+            metalness: 0.72,
+            envMapIntensity: 1.95
         });
         const matCrystalViolet = new THREE.MeshStandardMaterial({
-            color: 0xc084fc,
-            emissive: 0x9333ea,
-            emissiveIntensity: 1.55,
-            roughness: 0.12,
-            metalness: 0.30,
+            color: 0xd8b4fe,
+            emissive: 0xa855f7,
+            emissiveIntensity: 1.65,
+            roughness: 0.08,
+            metalness: 0.28,
+            envMapIntensity: 1.9,
             transparent: true,
-            opacity: 0.88
+            opacity: 0.84
         });
         const matCrystalCyan = new THREE.MeshStandardMaterial({
-            color: 0x67e8f9,
+            color: 0x80f0ff,
             emissive: 0x38bdf8,
-            emissiveIntensity: 1.65,
-            roughness: 0.10,
+            emissiveIntensity: 1.75,
+            roughness: 0.08,
             metalness: 0.25,
+            envMapIntensity: 1.95,
             transparent: true,
-            opacity: 0.90
+            opacity: 0.86
         });
         const matEyeGlow = new THREE.MeshStandardMaterial({
-            color: 0x38bdf8,
+            color: 0x67e8f9,
             emissive: 0xc084fc,
-            emissiveIntensity: 2.1,
-            roughness: 0.08
+            emissiveIntensity: 2.2,
+            roughness: 0.06,
+            metalness: 0.25,
+            envMapIntensity: 1.8
         });
+        const matCornea = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.02,
+            metalness: 0.12,
+            envMapIntensity: 2.4,
+            transparent: true,
+            opacity: 0.34,
+            depthWrite: false
+        });
+        const matCatch = new THREE.MeshBasicMaterial({ color: 0xffffff });
         const matPupil = new THREE.MeshBasicMaterial({ color: 0x05020a });
         const matWingMembrane = new THREE.MeshStandardMaterial({
             map: texGen.generateScale('#3b0764', '#090314', false),
+            bumpMap: scaleBump,
+            bumpScale: 0.032,
+            envMapIntensity: 1.45,
             color: 0x4c1d95,
             emissive: 0x6b21a8,
-            emissiveIntensity: 0.65,
-            roughness: 0.30,
-            metalness: 0.25,
+            emissiveIntensity: 0.68,
+            roughness: 0.28,
+            metalness: 0.28,
             transparent: true,
-            opacity: 0.92,
+            opacity: 0.90,
             side: THREE.DoubleSide
         });
         const matWingBone = new THREE.MeshStandardMaterial({
             color: 0x1a102b,
-            roughness: 0.25,
-            metalness: 0.78,
+            roughness: 0.22,
+            metalness: 0.80,
+            envMapIntensity: 1.5,
             emissive: 0x3b0764,
-            emissiveIntensity: 0.30
+            emissiveIntensity: 0.32
         });
 
         // --- 1. FOUR SLENDER, SCULPTED CLAWED LEGS (Grounded cleanly at y = 0) ---
@@ -2857,14 +2894,22 @@ const pigeonBuilder = {
             dragonRoot.add(plate);
         }
 
-        // Translucent glowing violet-to-cyan crystalline dorsal fins along spine
+        // Translucent shimmering layered violet-cyan crystal dorsal fins along spine
         for (let i = 0; i < 7; i++) {
             const finMat = (i % 2 === 0) ? matCrystalViolet : matCrystalCyan;
-            const fin = new THREE.Mesh(new THREE.ConeGeometry(0.044 - i * 0.002, 0.25 - i * 0.014, 5), finMat);
-            fin.scale.set(0.45, 1.0, 1.35);
-            fin.position.set(0, 1.15 - i * 0.032, 0.46 - i * 0.18);
+            const subMat = (i % 2 === 0) ? matCrystalCyan : matCrystalViolet;
+            const fin = new THREE.Mesh(new THREE.OctahedronGeometry(0.056 - i * 0.002, 0), finMat);
+            fin.scale.set(0.32, 2.6 - i * 0.12, 1.15);
+            fin.position.set(0, 1.17 - i * 0.032, 0.46 - i * 0.18);
             fin.rotation.x = -0.62;
             dragonRoot.add(fin);
+
+            // Delicate translucent flanking shimmer shard
+            const subFin = new THREE.Mesh(new THREE.OctahedronGeometry(0.036 - i * 0.001, 0), subMat);
+            subFin.scale.set(0.26, 1.85 - i * 0.08, 0.88);
+            subFin.position.set(0, 1.12 - i * 0.032, 0.39 - i * 0.18);
+            subFin.rotation.x = -0.78;
+            dragonRoot.add(subFin);
         }
 
         // --- 3. GRACEFUL LONG S-CURVED NECK ---
@@ -2943,8 +2988,8 @@ const pigeonBuilder = {
             brow.rotation.y = s * 0.16;
             headGroup.add(brow);
 
-            // Luminous amethyst-cyan eyes with vertical slit pupils
-            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 14), matEyeGlow);
+            // Luminous jewel-like amethyst-cyan eyes with vertical slit pupils & glossy corneal sheen
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 16), matEyeGlow);
             eye.scale.set(0.76, 0.88, 1.14);
             eye.position.set(s * 0.145, 0.082, 0.17);
             headGroup.add(eye);
@@ -2952,6 +2997,14 @@ const pigeonBuilder = {
             const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.068, 0.022), matPupil);
             pupil.position.set(s * 0.030, 0, 0.042);
             eye.add(pupil);
+
+            const cornea = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 16), matCornea);
+            cornea.scale.set(1.04, 1.04, 1.06);
+            eye.add(cornea);
+
+            const catchLight = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), matCatch);
+            catchLight.position.set(s * 0.028, 0.020, 0.044);
+            eye.add(catchLight);
 
             // Twin swept-back curved silver-crescent royal horns (4-segment graceful arc)
             const h1 = new THREE.Vector3(s * 0.11, 0.17, -0.04);
@@ -3007,6 +3060,54 @@ const pigeonBuilder = {
         mouthAnchor.position.set(0, -0.035, 0.54);
         headGroup.add(mouthAnchor);
         pigeonGroup.userData.mouthAnchor = mouthAnchor;
+
+        // Delicate pearlescent floating crescent-moon & starlight crown halo above head
+        const crownHaloGroup = new THREE.Group();
+        crownHaloGroup.position.set(0, 0.48, -0.05);
+        headGroup.add(crownHaloGroup);
+
+        const starlightRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.012, 10, 36), matPearlMoon);
+        starlightRing.rotation.x = Math.PI / 2 - 0.18;
+        crownHaloGroup.add(starlightRing);
+
+        const starlightInner = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.007, 8, 28), matCrystalCyan);
+        starlightInner.rotation.x = Math.PI / 2 - 0.18;
+        starlightInner.position.y = 0.02;
+        crownHaloGroup.add(starlightInner);
+
+        // Sculpted pearlescent crescent moon floating at the front peak of the halo
+        const moonShape = new THREE.Shape();
+        moonShape.absarc(0, 0, 0.135, -0.75 * Math.PI, 0.75 * Math.PI, false);
+        moonShape.absarc(0.058, 0, 0.102, 0.65 * Math.PI, -0.65 * Math.PI, true);
+        const moonGeo = new THREE.ExtrudeGeometry(moonShape, {
+            depth: 0.020,
+            bevelEnabled: true,
+            bevelThickness: 0.006,
+            bevelSize: 0.005,
+            bevelSegments: 2,
+            curveSegments: 16
+        });
+        moonGeo.translate(0, 0, -0.010);
+        const crescentMoon = new THREE.Mesh(moonGeo, matPearlMoon);
+        crescentMoon.position.set(0, 0.15, 0.08);
+        crescentMoon.rotation.z = Math.PI / 2;
+        crownHaloGroup.add(crescentMoon);
+
+        // Luminous starlight diamond nestled inside the crescent + orbiting star motes
+        const centerStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.044, 0), matCrystalCyan);
+        centerStar.scale.set(0.85, 1.35, 0.85);
+        centerStar.position.set(0, 0.16, 0.085);
+        crownHaloGroup.add(centerStar);
+
+        for (let st = 0; st < 6; st++) {
+            const ang = (st / 6) * Math.PI * 2;
+            const mote = new THREE.Mesh(
+                new THREE.OctahedronGeometry(st % 2 === 0 ? 0.028 : 0.020, 0),
+                st % 2 === 0 ? matCrystalCyan : matCrystalViolet
+            );
+            mote.position.set(Math.cos(ang) * 0.28, Math.sin(ang) * 0.05 + 0.02, Math.sin(ang) * 0.28);
+            crownHaloGroup.add(mote);
+        }
 
         // --- 5. MASSIVE GOSSAMER-PRETTY STARLIT SHADOW WINGS ---
         const wingL = this.createDragonWing(1, matWingMembrane, matWingBone, 1.55);
@@ -3101,55 +3202,78 @@ const pigeonBuilder = {
         dragonRoot.scale.setScalar(1.28);
         pigeonGroup.add(dragonRoot);
 
-        // Materials
+        // Materials: obsidian-crimson magma scales with procedural bump & richer golden-bronze metallic armor
         const scaleTex = texGen.generateScale('#2b0909', '#0f0303', true);
+        const scaleBump = this._getBump('scale');
         const matScales = new THREE.MeshStandardMaterial({
             map: scaleTex,
-            roughness: 0.45,
-            metalness: 0.35,
-            emissive: 0x330800,
-            emissiveIntensity: 0.45
+            bumpMap: scaleBump,
+            bumpScale: 0.055,
+            envMapIntensity: 1.4,
+            roughness: 0.40,
+            metalness: 0.42,
+            emissive: 0x3b0900,
+            emissiveIntensity: 0.48
         });
         const matBelly = new THREE.MeshStandardMaterial({
-            color: 0xd97706,
-            roughness: 0.35,
-            metalness: 0.65,
-            emissive: 0x451200,
-            emissiveIntensity: 0.3
+            color: 0xe69516,
+            roughness: 0.22,
+            metalness: 0.82,
+            envMapIntensity: 1.65,
+            emissive: 0x5c1a00,
+            emissiveIntensity: 0.34
         });
         const matBone = new THREE.MeshStandardMaterial({
             color: 0xfef3c7,
-            roughness: 0.25,
-            metalness: 0.4
+            roughness: 0.22,
+            metalness: 0.48,
+            envMapIntensity: 1.35
         });
         const matMagma = new THREE.MeshStandardMaterial({
             color: 0xff6600,
             emissive: 0xff4400,
-            emissiveIntensity: 1.5,
-            roughness: 0.2
+            emissiveIntensity: 1.65,
+            roughness: 0.18,
+            envMapIntensity: 1.3
         });
         const matEyeGlow = new THREE.MeshStandardMaterial({
-            color: 0xffcc00,
+            color: 0xffd700,
             emissive: 0xff7700,
-            emissiveIntensity: 2.0,
-            roughness: 0.1
+            emissiveIntensity: 2.2,
+            roughness: 0.06,
+            metalness: 0.25,
+            envMapIntensity: 1.8
         });
+        const matCornea = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.02,
+            metalness: 0.15,
+            envMapIntensity: 2.4,
+            transparent: true,
+            opacity: 0.34,
+            depthWrite: false
+        });
+        const matCatch = new THREE.MeshBasicMaterial({ color: 0xffffff });
         const matPupil = new THREE.MeshBasicMaterial({ color: 0x050202 });
         const matWingMembrane = new THREE.MeshStandardMaterial({
             map: texGen.generateScale('#7f1d1d', '#1f0505', true),
+            bumpMap: scaleBump,
+            bumpScale: 0.035,
+            envMapIntensity: 1.25,
             color: 0xdc2626,
             emissive: 0x991b00,
-            emissiveIntensity: 0.6,
-            roughness: 0.48,
-            metalness: 0.2,
+            emissiveIntensity: 0.62,
+            roughness: 0.42,
+            metalness: 0.25,
             side: THREE.DoubleSide
         });
         const matWingBone = new THREE.MeshStandardMaterial({
             color: 0x1c0808,
-            roughness: 0.35,
-            metalness: 0.55,
+            roughness: 0.30,
+            metalness: 0.62,
+            envMapIntensity: 1.4,
             emissive: 0x2a0600,
-            emissiveIntensity: 0.3
+            emissiveIntensity: 0.32
         });
 
         // --- 1. FOUR SCULPTED CLAWED LEGS (Grounded cleanly at y = 0) ---
@@ -3331,8 +3455,8 @@ const pigeonBuilder = {
             brow.rotation.y = s * 0.18;
             headGroup.add(brow);
 
-            // Fierce glowing amber-gold eye with vertical dark slit pupil
-            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 12), matEyeGlow);
+            // Fierce glowing molten-gold slit eye with glossy corneal specular lens
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 16), matEyeGlow);
             eye.scale.set(0.75, 0.9, 1.15);
             eye.position.set(s * 0.165, 0.09, 0.18);
             headGroup.add(eye);
@@ -3340,6 +3464,14 @@ const pigeonBuilder = {
             const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.075, 0.025), matPupil);
             pupil.position.set(s * 0.035, 0, 0.045);
             eye.add(pupil);
+
+            const cornea = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 16), matCornea);
+            cornea.scale.set(1.04, 1.04, 1.06);
+            eye.add(cornea);
+
+            const catchLight = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), matCatch);
+            catchLight.position.set(s * 0.032, 0.022, 0.048);
+            eye.add(catchLight);
 
             // Long sweeping backward-curved horns (3 segments each)
             const h1 = new THREE.Vector3(s * 0.13, 0.18, -0.06);
@@ -3399,6 +3531,36 @@ const pigeonBuilder = {
         mouthAnchor.position.set(0, -0.04, 0.56);
         headGroup.add(mouthAnchor);
         pigeonGroup.userData.mouthAnchor = mouthAnchor;
+
+        // Intricate glowing molten crest halo behind its horned head
+        const crestHaloGroup = new THREE.Group();
+        crestHaloGroup.position.set(0, 0.24, -0.22);
+        crestHaloGroup.rotation.x = -0.18;
+        headGroup.add(crestHaloGroup);
+
+        const outerCrestRing = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.020, 10, 36), matBelly);
+        crestHaloGroup.add(outerCrestRing);
+
+        const innerMagmaRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.012, 8, 32), matMagma);
+        crestHaloGroup.add(innerMagmaRing);
+
+        // 12 radiating forged golden-bronze & molten-ember flame-crest spokes
+        for (let sp = 0; sp < 12; sp++) {
+            const ang = (sp / 12) * Math.PI * 2;
+            const isMajor = (sp % 2 === 0);
+            const spokeLen = isMajor ? 0.19 : 0.12;
+            const spokeMat = isMajor ? matMagma : matBelly;
+            const spoke = new THREE.Mesh(new THREE.ConeGeometry(isMajor ? 0.028 : 0.020, spokeLen, 5), spokeMat);
+            spoke.position.set(Math.cos(ang) * (0.37 + spokeLen * 0.42), Math.sin(ang) * (0.37 + spokeLen * 0.42), 0);
+            spoke.rotation.z = ang - Math.PI / 2;
+            crestHaloGroup.add(spoke);
+
+            if (isMajor) {
+                const emberGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.026, 0), matEyeGlow);
+                emberGem.position.set(Math.cos(ang) * 0.32, Math.sin(ang) * 0.32, 0.018);
+                crestHaloGroup.add(emberGem);
+            }
+        }
 
         // --- 5. MASSIVE ARTICULATED DRAGON WINGS ---
         const wingL = this.createDragonWing(1, matWingMembrane, matWingBone, 1.55);
@@ -3486,50 +3648,85 @@ const pigeonBuilder = {
         phoenixRoot.position.y = 0.55;
         pigeonGroup.add(phoenixRoot);
 
-        // Radiant molten-gold, solar-orange & blazing-crimson materials
+        // Radiant rose-gold, molten-amber & solar-crimson plumage with procedural feather bump
         const featherTex = texGen.generateFeather('#f59e0b', '#b91c1c');
+        const featherBump = this._getBump('feather');
         const matCrimson = new THREE.MeshStandardMaterial({
             map: featherTex,
-            color: 0xdc2626,
+            bumpMap: featherBump,
+            bumpScale: 0.045,
+            envMapIntensity: 1.5,
+            color: 0xe12d39,
             emissive: 0x991b1b,
-            emissiveIntensity: 0.55,
-            roughness: 0.35,
-            metalness: 0.28
+            emissiveIntensity: 0.56,
+            roughness: 0.30,
+            metalness: 0.34
         });
         const matSolarOrange = new THREE.MeshStandardMaterial({
             map: featherTex,
-            color: 0xff7b00,
+            bumpMap: featherBump,
+            bumpScale: 0.045,
+            envMapIntensity: 1.5,
+            color: 0xff8c1a,
             emissive: 0xea580c,
             emissiveIntensity: 0.72,
-            roughness: 0.28,
-            metalness: 0.35
+            roughness: 0.25,
+            metalness: 0.40
+        });
+        const matRoseGold = new THREE.MeshStandardMaterial({
+            map: featherTex,
+            bumpMap: featherBump,
+            bumpScale: 0.045,
+            envMapIntensity: 1.65,
+            color: 0xf7b299,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.55,
+            roughness: 0.20,
+            metalness: 0.76
         });
         const matMoltenGold = new THREE.MeshStandardMaterial({
             color: 0xfacc15,
             emissive: 0xf59e0b,
-            emissiveIntensity: 0.85,
-            roughness: 0.20,
-            metalness: 0.78
+            emissiveIntensity: 0.90,
+            roughness: 0.16,
+            metalness: 0.84,
+            envMapIntensity: 1.75
         });
         const matSolarCore = new THREE.MeshStandardMaterial({
             color: 0xfffbeb,
             emissive: 0xffe066,
-            emissiveIntensity: 2.3,
-            roughness: 0.08
+            emissiveIntensity: 2.35,
+            roughness: 0.06,
+            metalness: 0.20,
+            envMapIntensity: 1.9
         });
+        const matCornea = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.02,
+            metalness: 0.14,
+            envMapIntensity: 2.4,
+            transparent: true,
+            opacity: 0.36,
+            depthWrite: false
+        });
+        const matCatch = new THREE.MeshBasicMaterial({ color: 0xffffff });
         const matBeakGold = new THREE.MeshStandardMaterial({
             color: 0xfde047,
             emissive: 0xb45309,
-            emissiveIntensity: 0.35,
-            roughness: 0.18,
-            metalness: 0.88
+            emissiveIntensity: 0.38,
+            roughness: 0.16,
+            metalness: 0.90,
+            envMapIntensity: 1.7
         });
         const matFlamePlume = new THREE.MeshStandardMaterial({
-            color: 0xff5500,
+            bumpMap: featherBump,
+            bumpScale: 0.035,
+            envMapIntensity: 1.45,
+            color: 0xff621a,
             emissive: 0xff7b00,
             emissiveIntensity: 1.35,
-            roughness: 0.22,
-            metalness: 0.25,
+            roughness: 0.20,
+            metalness: 0.32,
             side: THREE.DoubleSide
         });
 
@@ -3621,12 +3818,20 @@ const pigeonBuilder = {
         skull.castShadow = true;
         headGroup.add(skull);
 
-        // Fierce glowing white-gold eyes & golden raptor brow ridges
+        // Glossy radiant white-gold eyes & golden raptor brow ridges
         for (let s = -1; s <= 1; s += 2) {
-            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), matSolarCore);
-            eye.scale.set(0.85, 0.88, 1.1);
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 16), matSolarCore);
+            eye.scale.set(0.85, 0.90, 1.12);
             eye.position.set(s * 0.125, 0.035, 0.13);
             headGroup.add(eye);
+
+            const cornea = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 16), matCornea);
+            cornea.scale.set(1.04, 1.04, 1.06);
+            eye.add(cornea);
+
+            const catchLight = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), matCatch);
+            catchLight.position.set(s * 0.018, 0.018, 0.042);
+            eye.add(catchLight);
 
             const brow = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.028, 0.12), matMoltenGold);
             brow.position.set(s * 0.115, 0.082, 0.12);
@@ -3670,6 +3875,29 @@ const pigeonBuilder = {
             plume.rotation.x = cs.rx;
             plume.rotation.z = cs.rz;
             headGroup.add(plume);
+        }
+
+        // Luminous golden solar sunburst halo ring behind its head
+        const sunburstHalo = new THREE.Group();
+        sunburstHalo.position.set(0, 0.14, -0.18);
+        sunburstHalo.rotation.x = -0.14;
+        headGroup.add(sunburstHalo);
+
+        const outerSunRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.016, 10, 36), matMoltenGold);
+        sunburstHalo.add(outerSunRing);
+
+        const innerSunRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.010, 8, 32), matSolarCore);
+        sunburstHalo.add(innerSunRing);
+
+        for (let r = 0; r < 16; r++) {
+            const ang = (r / 16) * Math.PI * 2;
+            const isLong = (r % 2 === 0);
+            const rayLen = isLong ? 0.20 : 0.11;
+            const rayMat = isLong ? matSolarCore : matRoseGold;
+            const ray = new THREE.Mesh(new THREE.ConeGeometry(isLong ? 0.022 : 0.015, rayLen, 4), rayMat);
+            ray.position.set(Math.cos(ang) * (0.33 + rayLen * 0.44), Math.sin(ang) * (0.33 + rayLen * 0.44), 0);
+            ray.rotation.z = ang - Math.PI / 2;
+            sunburstHalo.add(ray);
         }
 
         // --- 4. HUGE MULTI-LAYERED SCULPTED PHOENIX WINGS (3 overlapping feather tiers per wing) ---
@@ -3743,16 +3971,41 @@ const pigeonBuilder = {
                 curveSegments: 10
             });
             geoGold.translate(0, 0, -0.039);
-            const meshGold = new THREE.Mesh(geoGold, matMoltenGold);
+            const meshGold = new THREE.Mesh(geoGold, matRoseGold);
             wingInner.add(meshGold);
 
-            // Glowing golden flame-tip primary feather accents fanning at the outer wingtip
-            for (let f = 0; f < 4; f++) {
-                const tipFeather = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.38 - f * 0.04, 6), matSolarCore);
-                tipFeather.scale.set(0.45, 1.0, 1.0);
-                tipFeather.position.set(1.36 - f * 0.14, 0.38 - f * 0.18, 0);
-                tipFeather.rotation.z = -Math.PI / 2 + 0.18 - f * 0.14;
+            // Delicate gleaming feather-tip accents across all 3 wing tiers
+            for (let f = 0; f < 5; f++) {
+                // Tier 1 primary outer white-gold tips
+                const tipFeather = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.36 - f * 0.035, 6), matSolarCore);
+                tipFeather.scale.set(0.42, 1.0, 1.0);
+                tipFeather.position.set(1.38 - f * 0.16, 0.40 - f * 0.16, 0);
+                tipFeather.rotation.z = -Math.PI / 2 + 0.18 - f * 0.13;
                 wingInner.add(tipFeather);
+            }
+            for (let f = 0; f < 4; f++) {
+                // Tier 2 secondary gleaming molten-gold feather tips
+                const midTip = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 0), matMoltenGold);
+                midTip.scale.set(2.4, 0.55, 0.45);
+                midTip.position.set(1.02 - f * 0.18, 0.24 - f * 0.12, 0.032);
+                midTip.rotation.z = -0.25 - f * 0.12;
+                wingInner.add(midTip);
+
+                const midTipBack = midTip.clone();
+                midTipBack.position.z = -0.032;
+                wingInner.add(midTipBack);
+            }
+            for (let f = 0; f < 3; f++) {
+                // Tier 3 upper covert shimmering white-gold beading accents
+                const covTip = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), matSolarCore);
+                covTip.scale.set(2.0, 0.50, 0.45);
+                covTip.position.set(0.66 - f * 0.16, 0.18 - f * 0.09, 0.044);
+                covTip.rotation.z = -0.20 - f * 0.10;
+                wingInner.add(covTip);
+
+                const covTipBack = covTip.clone();
+                covTipBack.position.z = -0.044;
+                wingInner.add(covTipBack);
             }
 
             // Sweep wings gracefully back while keeping +X (left) and -X (right) for clean UP/DOWN Z-axis flapping
@@ -3828,65 +4081,90 @@ const pigeonBuilder = {
         dragonRoot.scale.setScalar(1.34);
         pigeonGroup.add(dragonRoot);
 
-        // Shimmering glacial-blue & frost-white scale materials
+        // Shimmering diamond-ice & glacier-blue scale materials with procedural scale bump
         const scaleTex = texGen.generateScale('#38bdf8', '#0c4a6e', false);
+        const scaleBump = this._getBump('scale');
         const matScales = new THREE.MeshStandardMaterial({
             map: scaleTex,
-            color: 0x38bdf8,
-            roughness: 0.25,
-            metalness: 0.4,
+            bumpMap: scaleBump,
+            bumpScale: 0.05,
+            envMapIntensity: 1.85,
+            color: 0x56ccf2,
+            roughness: 0.20,
+            metalness: 0.48,
             emissive: 0x0ea5e9,
-            emissiveIntensity: 0.35
+            emissiveIntensity: 0.38
         });
         const matBelly = new THREE.MeshStandardMaterial({
-            color: 0xe0f2fe,
-            roughness: 0.22,
-            metalness: 0.55,
+            color: 0xeaf8ff,
+            roughness: 0.18,
+            metalness: 0.62,
+            envMapIntensity: 1.75,
             emissive: 0x7dd3fc,
-            emissiveIntensity: 0.28
+            emissiveIntensity: 0.32
         });
         const matIceCrystal = new THREE.MeshStandardMaterial({
-            color: 0xa5f3fc,
+            color: 0xbef8ff,
             emissive: 0x22d3ee,
-            emissiveIntensity: 1.25,
-            roughness: 0.10,
-            metalness: 0.30,
+            emissiveIntensity: 1.35,
+            roughness: 0.08,
+            metalness: 0.25,
+            envMapIntensity: 2.0,
             transparent: true,
-            opacity: 0.84
+            opacity: 0.84,
+            flatShading: true
         });
         const matGlacierClaw = new THREE.MeshStandardMaterial({
-            color: 0xcffafe,
+            color: 0xdffbff,
             emissive: 0x38bdf8,
-            emissiveIntensity: 0.95,
-            roughness: 0.12,
-            metalness: 0.35,
+            emissiveIntensity: 1.05,
+            roughness: 0.08,
+            metalness: 0.25,
+            envMapIntensity: 2.0,
             transparent: true,
-            opacity: 0.88
+            opacity: 0.88,
+            flatShading: true
         });
         const matEyeGlow = new THREE.MeshStandardMaterial({
             color: 0xe0f2fe,
             emissive: 0x22d3ee,
-            emissiveIntensity: 2.2,
-            roughness: 0.06
+            emissiveIntensity: 2.35,
+            roughness: 0.05,
+            metalness: 0.25,
+            envMapIntensity: 2.1
         });
+        const matCornea = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.02,
+            metalness: 0.14,
+            envMapIntensity: 2.5,
+            transparent: true,
+            opacity: 0.36,
+            depthWrite: false
+        });
+        const matCatch = new THREE.MeshBasicMaterial({ color: 0xffffff });
         const matPupil = new THREE.MeshBasicMaterial({ color: 0x042f2e });
         const matWingMembrane = new THREE.MeshStandardMaterial({
             map: texGen.generateScale('#7dd3fc', '#0369a1', false),
+            bumpMap: scaleBump,
+            bumpScale: 0.032,
+            envMapIntensity: 1.65,
             color: 0x7dd3fc,
             emissive: 0x0284c7,
-            emissiveIntensity: 0.55,
-            roughness: 0.22,
-            metalness: 0.32,
+            emissiveIntensity: 0.58,
+            roughness: 0.18,
+            metalness: 0.36,
             transparent: true,
-            opacity: 0.88,
+            opacity: 0.86,
             side: THREE.DoubleSide
         });
         const matWingBone = new THREE.MeshStandardMaterial({
-            color: 0xbae6fd,
-            roughness: 0.20,
-            metalness: 0.65,
+            color: 0xd0f0ff,
+            roughness: 0.16,
+            metalness: 0.72,
+            envMapIntensity: 1.8,
             emissive: 0x0369a1,
-            emissiveIntensity: 0.30
+            emissiveIntensity: 0.32
         });
 
         // Frosty cyan PointLight
@@ -4061,8 +4339,8 @@ const pigeonBuilder = {
             brow.rotation.y = s * 0.18;
             headGroup.add(brow);
 
-            // Glowing icy-cyan slit eye
-            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 12), matEyeGlow);
+            // Luminous icy-cyan jewel eye with glossy corneal dome & diamond catchlight
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 16), matEyeGlow);
             eye.scale.set(0.75, 0.9, 1.15);
             eye.position.set(s * 0.165, 0.09, 0.18);
             headGroup.add(eye);
@@ -4070,6 +4348,14 @@ const pigeonBuilder = {
             const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.075, 0.025), matPupil);
             pupil.position.set(s * 0.035, 0, 0.045);
             eye.add(pupil);
+
+            const cornea = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 16), matCornea);
+            cornea.scale.set(1.04, 1.04, 1.06);
+            eye.add(cornea);
+
+            const catchLight = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), matCatch);
+            catchLight.position.set(s * 0.032, 0.022, 0.048);
+            eye.add(catchLight);
 
             // Sweeping crystalline frost horns
             const h1 = new THREE.Vector3(s * 0.13, 0.18, -0.06);
@@ -4136,13 +4422,65 @@ const pigeonBuilder = {
         headGroup.add(mouthAnchor);
         pigeonGroup.userData.mouthAnchor = mouthAnchor;
 
-        // --- 5. MASSIVE FROST-VEINED BAT-DRAGON WINGS ---
+        // Regal faceted translucent glacier-crystal crown diadem on forehead
+        const iceCrown = new THREE.Group();
+        iceCrown.position.set(0, 0.21, 0.06);
+        headGroup.add(iceCrown);
+
+        const crownBand = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.014, 8, 20, Math.PI * 1.15), matWingBone);
+        crownBand.rotation.x = Math.PI / 2;
+        crownBand.rotation.z = -Math.PI * 0.075;
+        iceCrown.add(crownBand);
+
+        const crownSpecs = [
+            { x:  0.00, y: 0.11, z:  0.11, h: 0.24, r: 0.038, rz:  0.00, rx: -0.22 },
+            { x:  0.07, y: 0.08, z:  0.08, h: 0.17, r: 0.028, rz: -0.26, rx: -0.26 },
+            { x: -0.07, y: 0.08, z:  0.08, h: 0.17, r: 0.028, rz:  0.26, rx: -0.26 },
+            { x:  0.12, y: 0.05, z:  0.02, h: 0.13, r: 0.022, rz: -0.45, rx: -0.32 },
+            { x: -0.12, y: 0.05, z:  0.02, h: 0.13, r: 0.022, rz:  0.45, rx: -0.32 }
+        ];
+        for (let c = 0; c < crownSpecs.length; c++) {
+            const cs = crownSpecs[c];
+            const prong = new THREE.Mesh(new THREE.ConeGeometry(cs.r, cs.h, 5), c === 0 ? matGlacierClaw : matIceCrystal);
+            prong.position.set(cs.x, cs.y, cs.z);
+            prong.rotation.z = cs.rz;
+            prong.rotation.x = cs.rx;
+            iceCrown.add(prong);
+        }
+
+        // --- 5. MASSIVE FROST-VEINED BAT-DRAGON WINGS WITH FACETED WING-EDGE ICICLES ---
+        const addWingIcicles = (wingGroup, side) => {
+            const wingInner = wingGroup.children[0];
+            if (!wingInner) return;
+            const iciclePts = [
+                { x: 0.34, y: 0.26, h: 0.18, r: 0.024, rz:  0.28 },
+                { x: 0.62, y: 0.40, h: 0.22, r: 0.026, rz: -0.12 },
+                { x: 0.94, y: 0.44, h: 0.24, r: 0.024, rz: -0.35 },
+                { x: 1.18, y: 0.44, h: 0.28, r: 0.022, rz: -1.15 },
+                { x: 0.98, y: -0.04, h: 0.22, r: 0.022, rz: -2.15 },
+                { x: 0.64, y: -0.28, h: 0.20, r: 0.020, rz: -2.65 },
+                { x: 0.28, y: -0.26, h: 0.16, r: 0.018, rz: -2.95 }
+            ];
+            for (let ic = 0; ic < iciclePts.length; ic++) {
+                const ip = iciclePts[ic];
+                const shard = new THREE.Mesh(
+                    new THREE.ConeGeometry(ip.r, ip.h, 5),
+                    ic % 2 === 0 ? matIceCrystal : matGlacierClaw
+                );
+                shard.position.set(ip.x, ip.y, 0);
+                shard.rotation.z = ip.rz;
+                wingInner.add(shard);
+            }
+        };
+
         const wingL = this.createDragonWing(1, matWingMembrane, matWingBone, 1.55);
+        addWingIcicles(wingL, 1);
         wingL.position.set(0.36, 1.06, 0.24);
         wingL.rotation.z = 0.22;
         dragonRoot.add(wingL);
 
         const wingR = this.createDragonWing(-1, matWingMembrane, matWingBone, 1.55);
+        addWingIcicles(wingR, -1);
         wingR.position.set(-0.36, 1.06, 0.24);
         wingR.rotation.z = -0.22;
         dragonRoot.add(wingR);

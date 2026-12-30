@@ -1,4 +1,6 @@
 // --- GAME CONFIG & DATA ---
+const ULTIMATE_ODDS = 1 / 99999999999; // Exact 1 in 99,999,999,999 boxes!
+
 const RARITY_ORDER = [
     'common', 'rare', 'epic', 'legendary', 'mythic', 'secret', 'silent', 'ultimate',
     'enchanted_common', 'enchanted_rare', 'enchanted_mythic', 'enchanted_legendary', 'enchanted_silent', 'enchanted_ultimate'
@@ -113,10 +115,10 @@ const PIGEON_TYPES = {
     quantum: { id: 'quantum', name: 'Quantum Pigeon', rarity: 'silent', chance: 0.0005, color: 'rarity-silent', cost: 10000000000000000, iconUrl: '' },
     sunny: { id: 'sunny', name: 'Sunny (Wood Pigeon)', rarity: 'silent', chance: 0.000005, color: 'rarity-silent', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
     worca: { id: 'worca', name: 'Worca (Wolf-Orca)', rarity: 'silent', chance: 0.000005, color: 'rarity-silent', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
-    ultimate_dragon: { id: 'ultimate_dragon', name: 'Inferno Dragon', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
-    shadow_dragon: { id: 'shadow_dragon', name: 'Shadow Dragon', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
-    ultimate_phoenix: { id: 'ultimate_phoenix', name: 'Ultimate Phoenix', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
-    ice_dragon: { id: 'ice_dragon', name: 'Ice Dragon', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    ultimate_dragon: { id: 'ultimate_dragon', name: 'Inferno Dragon', rarity: 'ultimate', chance: ULTIMATE_ODDS, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    shadow_dragon: { id: 'shadow_dragon', name: 'Shadow Dragon', rarity: 'ultimate', chance: ULTIMATE_ODDS, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    ultimate_phoenix: { id: 'ultimate_phoenix', name: 'Ultimate Phoenix', rarity: 'ultimate', chance: ULTIMATE_ODDS, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    ice_dragon: { id: 'ice_dragon', name: 'Ice Dragon', rarity: 'ultimate', chance: ULTIMATE_ODDS, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
 
     // --- ENCHANTED PIGEONS (33) ---
     // Enchanted Common (5)
@@ -158,11 +160,11 @@ const PIGEON_TYPES = {
     e_fluffy: { id: 'e_fluffy', name: 'Fluffy Pigeon', rarity: 'enchanted_silent', enchanted: true, chance: 0.08, color: 'rarity-enchanted_silent', cost: 1e23, iconUrl: '' },
 
     // Enchanted Ultimate (5)
-    e_lava_dragon: { id: 'e_lava_dragon', name: 'Lava Dragon', rarity: 'enchanted_ultimate', enchanted: true, chance: 0.002, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
-    e_river_god: { id: 'e_river_god', name: 'The River God', rarity: 'enchanted_ultimate', enchanted: true, chance: 0.002, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
-    e_rainbow_dragon: { id: 'e_rainbow_dragon', name: 'The Rainbow Dragon', rarity: 'enchanted_ultimate', enchanted: true, chance: 0.002, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
-    e_the_cat: { id: 'e_the_cat', name: 'The Cat', rarity: 'enchanted_ultimate', enchanted: true, chance: 0.002, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
-    e_frost_dragon: { id: 'e_frost_dragon', name: 'Frost Dragon', rarity: 'enchanted_ultimate', enchanted: true, chance: 0.002, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' }
+    e_lava_dragon: { id: 'e_lava_dragon', name: 'Lava Dragon', rarity: 'enchanted_ultimate', enchanted: true, chance: ULTIMATE_ODDS, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    e_river_god: { id: 'e_river_god', name: 'The River God', rarity: 'enchanted_ultimate', enchanted: true, chance: ULTIMATE_ODDS, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    e_rainbow_dragon: { id: 'e_rainbow_dragon', name: 'The Rainbow Dragon', rarity: 'enchanted_ultimate', enchanted: true, chance: ULTIMATE_ODDS, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    e_the_cat: { id: 'e_the_cat', name: 'The Cat', rarity: 'enchanted_ultimate', enchanted: true, chance: ULTIMATE_ODDS, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    e_frost_dragon: { id: 'e_frost_dragon', name: 'Frost Dragon', rarity: 'enchanted_ultimate', enchanted: true, chance: ULTIMATE_ODDS, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' }
 };
 
 // Dynamic Mine Atmospheres
