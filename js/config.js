@@ -23,7 +23,7 @@ const RARITY_MULTIPLIERS = {
     ultimate: 1000000
 };
 
-const BOX_MISS_WEIGHT = 280;
+const BOX_MISS_WEIGHT = 0;
 
 const SLOT_COSTS = [
     0, 1e6, 5e6, 2.5e7, 1e8, 5e8, 2.5e9, 1e10, 5e10, 2.5e11,
@@ -95,7 +95,9 @@ const PIGEON_TYPES = {
     sunny: { id: 'sunny', name: 'Sunny (Wood Pigeon)', rarity: 'silent', chance: 0.000005, color: 'rarity-silent', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
     worca: { id: 'worca', name: 'Worca (Wolf-Orca)', rarity: 'silent', chance: 0.000005, color: 'rarity-silent', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
     ultimate_dragon: { id: 'ultimate_dragon', name: 'Inferno Dragon', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
-    shadow_dragon: { id: 'shadow_dragon', name: 'Shadow Dragon', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' }
+    shadow_dragon: { id: 'shadow_dragon', name: 'Shadow Dragon', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    ultimate_phoenix: { id: 'ultimate_phoenix', name: 'Ultimate Phoenix', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    ice_dragon: { id: 'ice_dragon', name: 'Ice Dragon', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' }
 };
 
 // Dynamic Mine Atmospheres
@@ -117,7 +119,7 @@ const ACHIEVEMENTS = [
     { id: 'collect_25', name: 'Pigeon Master', desc: 'Discover 25 unique pigeons', reward: 10000000, check: (s) => Object.keys(s.inventory).filter(k => k !== 'base' && (s.inventory[k].m + s.inventory[k].f) > 0).length >= 25 },
     { id: 'golden_1', name: 'Golden Touch', desc: 'Catch a flying Golden Pigeon', reward: 500000, check: (s) => s.goldenCaught >= 1 },
     { id: 'rebirth_1', name: 'Ascended Miner', desc: 'Complete your first Rebirth', reward: 1000000000, check: (s) => s.rebirths >= 1 },
-    { id: 'ultimate_owner', name: 'Dragon Tamer', desc: 'Obtain an ULTIMATE pigeon', reward: 50000000000, check: (s) => (s.inventory.ultimate_dragon && (s.inventory.ultimate_dragon.m + s.inventory.ultimate_dragon.f) > 0) || (s.inventory.shadow_dragon && (s.inventory.shadow_dragon.m + s.inventory.shadow_dragon.f) > 0) }
+    { id: 'ultimate_owner', name: 'Dragon Tamer', desc: 'Obtain an ULTIMATE pigeon', reward: 50000000000, check: (s) => ['ultimate_dragon', 'shadow_dragon', 'ultimate_phoenix', 'ice_dragon'].some(k => s.inventory[k] && (s.inventory[k].m + s.inventory[k].f) > 0) }
 ];
 
 const GAME_STATE = {

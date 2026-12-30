@@ -238,6 +238,9 @@ const ui = {
         if (typeof sfx !== 'undefined' && typeof sfx.playScaryJumpscare === 'function') {
             sfx.playScaryJumpscare();
         }
+        if (typeof controller !== 'undefined' && controller.pulseEvent) {
+            controller.pulseEvent('jumpscare');
+        }
         if (typeof engine !== 'undefined') {
             engine.shakeIntensity = Math.max(engine.shakeIntensity || 0, 1.8);
         }
@@ -268,6 +271,10 @@ const ui = {
 
     triggerDarkFigureJumpscare: function() {
         const overlay = document.getElementById('jumpscare-dark-figure-overlay');
+        const img = document.getElementById('jumpscare-dark-figure-img');
+        if (img) {
+            img.src = 'assets/dark-figure-jumpscare-eyes.png';
+        }
         if (overlay) {
             overlay.classList.remove('active');
             void overlay.offsetWidth;
@@ -275,10 +282,13 @@ const ui = {
             if (this._darkFigureJumpscareTimer) clearTimeout(this._darkFigureJumpscareTimer);
             this._darkFigureJumpscareTimer = setTimeout(function() {
                 overlay.classList.remove('active');
-            }, 1500);
+            }, 1600);
         }
         if (typeof sfx !== 'undefined' && typeof sfx.playDarkFigureJumpscare === 'function') {
             sfx.playDarkFigureJumpscare();
+        }
+        if (typeof controller !== 'undefined' && controller.pulseEvent) {
+            controller.pulseEvent('jumpscare');
         }
         if (typeof engine !== 'undefined') {
             engine.shakeIntensity = Math.max(engine.shakeIntensity || 0, 2.5);
@@ -728,6 +738,10 @@ const ui = {
         if (titleEl) {
             if (type === 'shadow_dragon') {
                 titleEl.innerText = '🌙 ULTIMATE UNLOCKED! 🌙';
+            } else if (type === 'ice_dragon') {
+                titleEl.innerText = '❄️ ULTIMATE UNLOCKED! ❄️';
+            } else if (type === 'ultimate_phoenix') {
+                titleEl.innerText = '🔥🦅 ULTIMATE UNLOCKED! 🦅🔥';
             } else if (data.rarity === 'ultimate') {
                 titleEl.innerText = '🔥 ULTIMATE UNLOCKED! 🔥';
             } else {
@@ -745,6 +759,8 @@ const ui = {
         if (!desc) {
             desc = `You unboxed a ${data.rarity} pigeon!`;
             if (type === 'shadow_dragon') desc = '🌙 IMPOSSIBLE! 1 in 10^256 SHADOW DRAGON! x1,000,000 Power!';
+            else if (type === 'ultimate_phoenix') desc = '🔥🦅 IMPOSSIBLE! 1 in 10^256 ULTIMATE PHOENIX! x1,000,000 Power!';
+            else if (type === 'ice_dragon') desc = '❄️🐉 IMPOSSIBLE! 1 in 10^256 ICE DRAGON! x1,000,000 Power!';
             else if (type === 'ultimate_dragon' || data.rarity === 'ultimate') desc = '🔥 IMPOSSIBLE! 1 in 10^256 INFERNO DRAGON! x1,000,000 Power!';
             else if (type === 'glitch') desc = 'SYSTEM ERROR! GLITCH PIGEON!';
             else if (type === 'sunny') desc = 'THE LEGENDARY WOOD PIGEON! x100 Power!';
@@ -908,6 +924,22 @@ function animateLoop() {
 }
 
 window.onload = function() {
+    // Preload ALL horror/jumpscare images immediately on startup
+    [
+        'assets/dark-figure-jumpscare-eyes.png',
+        'assets/scary-pigeon.png',
+        'assets/black-dragon-warning.png',
+        'assets/hello-niels-creature.png',
+        'assets/sigeon-worm.png'
+    ].forEach(function(src) {
+        const img = new Image();
+        img.src = src;
+    });
+
+    if (typeof controller !== 'undefined' && controller.init) {
+        controller.init();
+    }
+
     game.loadGame();
     setTimeout(function() {
         if (typeof engine !== 'undefined' && engine.init) {

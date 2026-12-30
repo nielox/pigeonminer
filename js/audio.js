@@ -2185,5 +2185,155 @@ const sfx = {
                 attack: 0.002
             });
         }
+    },
+
+    playWormBurrow() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // 1. Deep rumbling earthy subterranean digging tremor (~0.55s)
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.56,
+            type: 'sine',
+            freq: 78,
+            freqEnd: 34,
+            volume: 0.32,
+            attack: 0.03
+        });
+        this._tone(ctx, {
+            startTime: now + 0.02,
+            duration: 0.52,
+            type: 'sawtooth',
+            freq: 62,
+            freqEnd: 29,
+            filterFreq: 180,
+            filterFreqEnd: 75,
+            filterQ: 2.5,
+            volume: 0.16,
+            attack: 0.04
+        });
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.50,
+            filterType: 'lowpass',
+            filterFreq: 420,
+            filterFreqEnd: 120,
+            filterQ: 1.8,
+            volume: 0.24,
+            attack: 0.03
+        });
+
+        // Crunchy dirt/gravel burrow scrapes
+        const dirtBursts = [0.05, 0.15, 0.26, 0.37];
+        for (let i = 0; i < dirtBursts.length; i++) {
+            this._noise(ctx, {
+                startTime: now + dirtBursts[i],
+                duration: 0.08,
+                filterType: 'bandpass',
+                filterFreq: 680 + i * 110,
+                filterFreqEnd: 280,
+                filterQ: 2.4,
+                volume: 0.14,
+                attack: 0.008
+            });
+        }
+
+        // 2. Funny wet gulp / slurp pop as the worm plunges under (~0.36s -> 0.65s)
+        this._tone(ctx, {
+            startTime: now + 0.36,
+            duration: 0.14,
+            type: 'sine',
+            freq: 210,
+            freqEnd: 540,
+            volume: 0.20,
+            attack: 0.01
+        });
+        this._tone(ctx, {
+            startTime: now + 0.48,
+            duration: 0.17,
+            type: 'triangle',
+            freq: 520,
+            freqEnd: 135,
+            filterFreq: 950,
+            filterFreqEnd: 260,
+            filterQ: 4.5,
+            volume: 0.22,
+            attack: 0.008
+        });
+        this._noise(ctx, {
+            startTime: now + 0.44,
+            duration: 0.18,
+            filterType: 'bandpass',
+            filterFreq: 1350,
+            filterFreqEnd: 460,
+            filterQ: 5.5,
+            volume: 0.11,
+            attack: 0.01
+        });
+    },
+
+    playIceBreath() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // 1. Crisp frost-wind sweeping whoosh (~0.6s)
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.60,
+            filterType: 'bandpass',
+            filterFreq: 1600,
+            filterFreqEnd: 4400,
+            filterQ: 2.2,
+            volume: 0.20,
+            attack: 0.04
+        });
+        this._noise(ctx, {
+            startTime: now + 0.03,
+            duration: 0.56,
+            filterType: 'highpass',
+            filterFreq: 3200,
+            filterFreqEnd: 1800,
+            filterQ: 1.4,
+            volume: 0.12,
+            attack: 0.05
+        });
+
+        // Subtle airy cold-breeze harmonic bed
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.52,
+            type: 'sine',
+            freq: 587.33,
+            freqEnd: 880.0,
+            volume: 0.06,
+            attack: 0.04
+        });
+
+        // 2. Shimmering crystalline frost chimes cascading upward
+        const crystals = [1567.98, 2093.0, 2349.32, 2637.02, 3135.96, 3520.0, 4186.01];
+        for (let i = 0; i < crystals.length; i++) {
+            const t = now + 0.03 + i * 0.058;
+            this._tone(ctx, {
+                startTime: t,
+                duration: 0.28,
+                type: 'sine',
+                freq: crystals[i],
+                freqEnd: crystals[i] * 1.012,
+                volume: 0.065,
+                attack: 0.004
+            });
+            this._tone(ctx, {
+                startTime: t + 0.01,
+                duration: 0.19,
+                type: 'triangle',
+                freq: crystals[i] * 1.5,
+                detune: (i % 2 === 0 ? 1 : -1) * 8,
+                volume: 0.028,
+                attack: 0.003
+            });
+        }
     }
 };

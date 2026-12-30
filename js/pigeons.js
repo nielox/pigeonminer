@@ -846,16 +846,62 @@ const pigeonBuilder = {
         const matPupil = new THREE.MeshBasicMaterial({ color: 0x000000 });
 
         // Bright crimson-red PointLight right in front of its face so its staring eyes & screaming skull glow clearly through the fog
-        const redGlowLight = new THREE.PointLight(0xff1e2d, 5.2, 14);
-        redGlowLight.position.set(0, 2.9, 1.1);
+        const redGlowLight = new THREE.PointLight(0xff2233, 6.5, 18);
+        redGlowLight.position.set(0, 2.85, 1.25);
         group.add(redGlowLight);
         group.userData.redGlowLight = redGlowLight;
 
         // Subtle second red rim light behind its shoulders to outline its towering silhouette
-        const redRimLight = new THREE.PointLight(0xdc1428, 2.6, 10);
-        redRimLight.position.set(0, 3.05, -0.85);
+        const redRimLight = new THREE.PointLight(0xdc1428, 3.2, 12);
+        redRimLight.position.set(0, 3.05, -0.95);
         group.add(redRimLight);
         group.userData.redRimLight = redRimLight;
+
+        // Orbiting ring of 4 glowing red orb lights all around the figure
+        const redOrbRing = new THREE.Group();
+        redOrbRing.position.set(0, 1.8, 0);
+        const matRedOrb = new THREE.MeshStandardMaterial({
+            color: 0xff1e2d,
+            emissive: 0xff1e2d,
+            emissiveIntensity: 3.0,
+            roughness: 0.1
+        });
+        const matRedAura = new THREE.MeshBasicMaterial({
+            color: 0xff1e2d,
+            transparent: true,
+            opacity: 0.34,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const orbGeo = new THREE.SphereGeometry(0.14, 14, 14);
+        const orbAuraGeo = new THREE.SphereGeometry(0.30, 14, 14);
+        for (let i = 0; i < 4; i++) {
+            const ang = (i / 4) * Math.PI * 2;
+            const ox = Math.cos(ang) * 1.15;
+            const oz = Math.sin(ang) * 1.15;
+            const orb = new THREE.Mesh(orbGeo, matRedOrb);
+            orb.position.set(ox, 0, oz);
+            redOrbRing.add(orb);
+
+            const aura = new THREE.Mesh(orbAuraGeo, matRedAura);
+            aura.position.set(ox, 0, oz);
+            redOrbRing.add(aura);
+        }
+        group.add(redOrbRing);
+        group.userData.redOrbRing = redOrbRing;
+
+        // Glowing red ground ring right beneath its feet
+        const matGroundRing = new THREE.MeshStandardMaterial({
+            color: 0xff1e2d,
+            emissive: 0xff1122,
+            emissiveIntensity: 2.6,
+            roughness: 0.2
+        });
+        const redGroundRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.05, 8, 32), matGroundRing);
+        redGroundRing.rotation.x = Math.PI / 2;
+        redGroundRing.position.set(0, 0.06, 0);
+        group.add(redGroundRing);
+        group.userData.redGroundRing = redGroundRing;
 
         // --- 1. Trailing tattered layered cloak/shroud skirt widening at the ground (y = 0 to ~2.12) ---
         const innerCore = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.54, 2.02, 16), matVoid);
@@ -3069,6 +3115,725 @@ const pigeonBuilder = {
         pigeonGroup.userData.isGodly = true;
     },
 
+    // Helper: ULTIMATE PHOENIX - Huge majestic hovering solar-fire bird of prey with multi-layered flapping wings
+    createUltimatePhoenix: function(pigeonGroup) {
+        const phoenixRoot = new THREE.Group();
+        phoenixRoot.scale.setScalar(1.72);
+        phoenixRoot.position.y = 0.55;
+        pigeonGroup.add(phoenixRoot);
+
+        // Radiant molten-gold, solar-orange & blazing-crimson materials
+        const featherTex = texGen.generateFeather('#f59e0b', '#b91c1c');
+        const matCrimson = new THREE.MeshStandardMaterial({
+            map: featherTex,
+            color: 0xdc2626,
+            emissive: 0x991b1b,
+            emissiveIntensity: 0.55,
+            roughness: 0.35,
+            metalness: 0.28
+        });
+        const matSolarOrange = new THREE.MeshStandardMaterial({
+            map: featherTex,
+            color: 0xff7b00,
+            emissive: 0xea580c,
+            emissiveIntensity: 0.72,
+            roughness: 0.28,
+            metalness: 0.35
+        });
+        const matMoltenGold = new THREE.MeshStandardMaterial({
+            color: 0xfacc15,
+            emissive: 0xf59e0b,
+            emissiveIntensity: 0.85,
+            roughness: 0.20,
+            metalness: 0.78
+        });
+        const matSolarCore = new THREE.MeshStandardMaterial({
+            color: 0xfffbeb,
+            emissive: 0xffe066,
+            emissiveIntensity: 2.3,
+            roughness: 0.08
+        });
+        const matBeakGold = new THREE.MeshStandardMaterial({
+            color: 0xfde047,
+            emissive: 0xb45309,
+            emissiveIntensity: 0.35,
+            roughness: 0.18,
+            metalness: 0.88
+        });
+        const matFlamePlume = new THREE.MeshStandardMaterial({
+            color: 0xff5500,
+            emissive: 0xff7b00,
+            emissiveIntensity: 1.35,
+            roughness: 0.22,
+            metalness: 0.25,
+            side: THREE.DoubleSide
+        });
+
+        // Warm solar point light radiating from the phoenix
+        const solarLight = new THREE.PointLight(0xff7b00, 3.0, 10);
+        solarLight.position.set(0, 0.85, 0.45);
+        phoenixRoot.add(solarLight);
+
+        // --- 1. RADIANT BIRD-OF-PREY BODY & GLOWING WHITE-GOLD SOLAR CHEST CORE ---
+        const torso = new THREE.Mesh(new THREE.SphereGeometry(0.36, 24, 20), matCrimson);
+        torso.scale.set(0.86, 0.96, 1.38);
+        torso.position.set(0, 0.62, 0.0);
+        torso.rotation.x = -0.22;
+        torso.castShadow = true;
+        phoenixRoot.add(torso);
+
+        const chestPlumage = new THREE.Mesh(new THREE.SphereGeometry(0.30, 22, 18), matSolarOrange);
+        chestPlumage.scale.set(0.90, 0.95, 0.96);
+        chestPlumage.position.set(0, 0.68, 0.24);
+        chestPlumage.castShadow = true;
+        phoenixRoot.add(chestPlumage);
+
+        // Glowing white-gold solar chest core + golden ring
+        const solarCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 1), matSolarCore);
+        solarCore.scale.set(0.92, 1.18, 0.62);
+        solarCore.position.set(0, 0.68, 0.48);
+        phoenixRoot.add(solarCore);
+
+        const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.018, 10, 24), matMoltenGold);
+        coreRing.position.set(0, 0.68, 0.46);
+        phoenixRoot.add(coreRing);
+
+        // --- 2. SCULPTED GOLDEN TALONS BELOW ---
+        for (let s = -1; s <= 1; s += 2) {
+            const legGroup = new THREE.Group();
+            legGroup.position.set(s * 0.16, 0.34, 0.06);
+
+            const thighFeathers = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 12), matSolarOrange);
+            thighFeathers.rotation.x = Math.PI;
+            thighFeathers.position.set(0, -0.02, 0);
+            legGroup.add(thighFeathers);
+
+            const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.24, 10), matBeakGold);
+            shin.position.set(0, -0.18, 0.02);
+            shin.rotation.x = 0.22;
+            legGroup.add(shin);
+
+            // 3 curved forward golden raptor talons + 1 rear talon
+            const talonAngles = [-0.42, 0, 0.42];
+            for (let t = 0; t < talonAngles.length; t++) {
+                const tHolder = new THREE.Group();
+                tHolder.position.set(0, -0.29, 0.05);
+                tHolder.rotation.y = talonAngles[t];
+
+                const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.09, 8), matBeakGold);
+                toe.rotation.x = Math.PI / 2 + 0.35;
+                toe.position.set(0, -0.02, 0.04);
+                tHolder.add(toe);
+
+                const claw = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.095, 8), matSolarCore);
+                claw.rotation.x = Math.PI / 2 + 0.95;
+                claw.position.set(0, -0.06, 0.095);
+                tHolder.add(claw);
+
+                legGroup.add(tHolder);
+            }
+
+            const rearTalon = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.085, 8), matSolarCore);
+            rearTalon.rotation.x = -Math.PI / 2 - 0.75;
+            rearTalon.position.set(0, -0.32, -0.03);
+            legGroup.add(rearTalon);
+
+            phoenixRoot.add(legGroup);
+        }
+
+        // --- 3. ARCHED REGAL NECK & FIERCE PHOENIX HEAD WITH FLAME CREST CROWN ---
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.21, 0.42, 16), matSolarOrange);
+        neck.position.set(0, 0.96, 0.34);
+        neck.rotation.x = 0.24;
+        neck.castShadow = true;
+        phoenixRoot.add(neck);
+
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.18, 0.44);
+        phoenixRoot.add(headGroup);
+
+        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.20, 22, 18), matCrimson);
+        skull.scale.set(0.92, 0.94, 1.12);
+        skull.castShadow = true;
+        headGroup.add(skull);
+
+        // Fierce glowing white-gold eyes & golden raptor brow ridges
+        for (let s = -1; s <= 1; s += 2) {
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 14), matSolarCore);
+            eye.scale.set(0.85, 0.88, 1.1);
+            eye.position.set(s * 0.125, 0.035, 0.13);
+            headGroup.add(eye);
+
+            const brow = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.028, 0.12), matMoltenGold);
+            brow.position.set(s * 0.115, 0.082, 0.12);
+            brow.rotation.z = -s * 0.32;
+            brow.rotation.y = s * 0.24;
+            headGroup.add(brow);
+        }
+
+        // Sharp golden hooked raptor beak
+        const upperBeak = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.22, 12), matBeakGold);
+        upperBeak.rotation.x = Math.PI / 2 + 0.12;
+        upperBeak.position.set(0, 0.00, 0.26);
+        headGroup.add(upperBeak);
+
+        const beakHook = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.11, 10), matBeakGold);
+        beakHook.rotation.x = Math.PI / 2 + 0.95;
+        beakHook.position.set(0, -0.045, 0.355);
+        headGroup.add(beakHook);
+
+        const lowerBeak = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 10), matBeakGold);
+        lowerBeak.rotation.x = Math.PI / 2 + 0.22;
+        lowerBeak.position.set(0, -0.055, 0.22);
+        headGroup.add(lowerBeak);
+
+        // Sweeping crown of 7 glowing flame crest feathers on head
+        const crestSpecs = [
+            { x: 0.00, y: 0.18, z: -0.02, h: 0.44, rx: -0.78, rz: 0.00, mat: matSolarCore },
+            { x: 0.05, y: 0.17, z: -0.04, h: 0.38, rx: -0.84, rz: -0.22, mat: matMoltenGold },
+            { x: -0.05, y: 0.17, z: -0.04, h: 0.38, rx: -0.84, rz: 0.22, mat: matMoltenGold },
+            { x: 0.10, y: 0.14, z: -0.06, h: 0.32, rx: -0.92, rz: -0.44, mat: matSolarOrange },
+            { x: -0.10, y: 0.14, z: -0.06, h: 0.32, rx: -0.92, rz: 0.44, mat: matSolarOrange },
+            { x: 0.13, y: 0.08, z: -0.08, h: 0.25, rx: -1.05, rz: -0.62, mat: matCrimson },
+            { x: -0.13, y: 0.08, z: -0.08, h: 0.25, rx: -1.05, rz: 0.62, mat: matCrimson }
+        ];
+        for (let i = 0; i < crestSpecs.length; i++) {
+            const cs = crestSpecs[i];
+            const plume = new THREE.Mesh(new THREE.ConeGeometry(0.036, cs.h, 8), cs.mat);
+            plume.scale.set(0.65, 1.0, 1.25);
+            plume.geometry.translate(0, cs.h * 0.5, 0);
+            plume.position.set(cs.x, cs.y, cs.z);
+            plume.rotation.x = cs.rx;
+            plume.rotation.z = cs.rz;
+            headGroup.add(plume);
+        }
+
+        // --- 4. HUGE MULTI-LAYERED SCULPTED PHOENIX WINGS (3 overlapping feather tiers per wing) ---
+        const buildPhoenixWing = (side) => {
+            const wingGroup = new THREE.Group();
+            const wingInner = new THREE.Group();
+
+            // Tier 1 (Outer / Longest): Blazing Crimson primary flight feathers
+            const shapeCrimson = new THREE.Shape();
+            shapeCrimson.moveTo(0.0, 0.06);
+            shapeCrimson.quadraticCurveTo(0.50, 0.48, 1.38, 0.52);
+            shapeCrimson.quadraticCurveTo(1.56, 0.44, 1.48, 0.28);
+            shapeCrimson.quadraticCurveTo(1.32, 0.20, 1.36, 0.10);
+            shapeCrimson.quadraticCurveTo(1.14, 0.00, 1.12, -0.12);
+            shapeCrimson.quadraticCurveTo(0.88, -0.16, 0.84, -0.28);
+            shapeCrimson.quadraticCurveTo(0.56, -0.28, 0.48, -0.36);
+            shapeCrimson.quadraticCurveTo(0.24, -0.32, 0.0, -0.18);
+            shapeCrimson.closePath();
+
+            const geoCrimson = new THREE.ExtrudeGeometry(shapeCrimson, {
+                depth: 0.032,
+                bevelEnabled: true,
+                bevelThickness: 0.01,
+                bevelSize: 0.01,
+                bevelSegments: 2,
+                curveSegments: 12
+            });
+            geoCrimson.translate(0, 0, -0.016);
+            const meshCrimson = new THREE.Mesh(geoCrimson, matCrimson);
+            meshCrimson.castShadow = true;
+            wingInner.add(meshCrimson);
+
+            // Tier 2 (Middle): Bright Solar Orange secondary feather layer
+            const shapeOrange = new THREE.Shape();
+            shapeOrange.moveTo(0.0, 0.08);
+            shapeOrange.quadraticCurveTo(0.42, 0.42, 1.06, 0.42);
+            shapeOrange.quadraticCurveTo(1.14, 0.28, 1.02, 0.16);
+            shapeOrange.quadraticCurveTo(0.84, 0.08, 0.80, -0.04);
+            shapeOrange.quadraticCurveTo(0.58, -0.08, 0.50, -0.16);
+            shapeOrange.quadraticCurveTo(0.24, -0.16, 0.0, -0.08);
+            shapeOrange.closePath();
+
+            const geoOrange = new THREE.ExtrudeGeometry(shapeOrange, {
+                depth: 0.056,
+                bevelEnabled: true,
+                bevelThickness: 0.01,
+                bevelSize: 0.01,
+                bevelSegments: 2,
+                curveSegments: 10
+            });
+            geoOrange.translate(0, 0, -0.028);
+            const meshOrange = new THREE.Mesh(geoOrange, matSolarOrange);
+            meshOrange.castShadow = true;
+            wingInner.add(meshOrange);
+
+            // Tier 3 (Inner / Upper): Molten Gold covert feather crown
+            const shapeGold = new THREE.Shape();
+            shapeGold.moveTo(0.0, 0.10);
+            shapeGold.quadraticCurveTo(0.32, 0.36, 0.72, 0.30);
+            shapeGold.quadraticCurveTo(0.68, 0.14, 0.54, 0.08);
+            shapeGold.quadraticCurveTo(0.36, 0.00, 0.24, -0.04);
+            shapeGold.quadraticCurveTo(0.10, -0.04, 0.0, 0.0);
+            shapeGold.closePath();
+
+            const geoGold = new THREE.ExtrudeGeometry(shapeGold, {
+                depth: 0.078,
+                bevelEnabled: true,
+                bevelThickness: 0.01,
+                bevelSize: 0.01,
+                bevelSegments: 2,
+                curveSegments: 10
+            });
+            geoGold.translate(0, 0, -0.039);
+            const meshGold = new THREE.Mesh(geoGold, matMoltenGold);
+            wingInner.add(meshGold);
+
+            // Glowing golden flame-tip primary feather accents fanning at the outer wingtip
+            for (let f = 0; f < 4; f++) {
+                const tipFeather = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.38 - f * 0.04, 6), matSolarCore);
+                tipFeather.scale.set(0.45, 1.0, 1.0);
+                tipFeather.position.set(1.36 - f * 0.14, 0.38 - f * 0.18, 0);
+                tipFeather.rotation.z = -Math.PI / 2 + 0.18 - f * 0.14;
+                wingInner.add(tipFeather);
+            }
+
+            // Sweep wings gracefully back while keeping +X (left) and -X (right) for clean UP/DOWN Z-axis flapping
+            wingInner.rotation.y = (side === 1) ? 0.26 : (Math.PI - 0.26);
+            wingGroup.add(wingInner);
+            return wingGroup;
+        };
+
+        const wingL = buildPhoenixWing(1);
+        wingL.position.set(0.28, 0.78, 0.06);
+        phoenixRoot.add(wingL);
+
+        const wingR = buildPhoenixWing(-1);
+        wingR.position.set(-0.28, 0.78, 0.06);
+        phoenixRoot.add(wingR);
+
+        pigeonGroup.userData.wingL = wingL;
+        pigeonGroup.userData.wingR = wingR;
+        pigeonGroup.userData.isPhoenixWing = true;
+
+        // --- 5. FIVE LONG FLOWING RIBBON-LIKE FIERY TAIL PLUMES ---
+        const tailGroup = new THREE.Group();
+        tailGroup.position.set(0, 0.46, -0.42);
+        phoenixRoot.add(tailGroup);
+
+        const plumeAngles = [-0.42, -0.21, 0, 0.21, 0.42];
+        for (let i = 0; i < plumeAngles.length; i++) {
+            const isCenter = (i === 2);
+            const len = isCenter ? 1.48 : (Math.abs(i - 2) === 1 ? 1.24 : 1.02);
+            const plumeGroup = new THREE.Group();
+            plumeGroup.rotation.y = plumeAngles[i];
+            plumeGroup.rotation.x = -0.18 - Math.abs(i - 2) * 0.06;
+
+            // Curved ribbon plume shape
+            const rShape = new THREE.Shape();
+            rShape.moveTo(-0.045, 0);
+            rShape.quadraticCurveTo(-0.08, -len * 0.45, -0.025, -len * 0.85);
+            rShape.quadraticCurveTo(0.0, -len, 0.025, -len * 0.85);
+            rShape.quadraticCurveTo(0.08, -len * 0.45, 0.045, 0);
+            rShape.closePath();
+
+            const rGeo = new THREE.ExtrudeGeometry(rShape, {
+                depth: 0.016,
+                bevelEnabled: false,
+                curveSegments: 10
+            });
+            rGeo.translate(0, 0, -0.008);
+            const rMat = isCenter ? matMoltenGold : ((Math.abs(i - 2) === 1) ? matFlamePlume : matCrimson);
+            const ribbon = new THREE.Mesh(rGeo, rMat);
+            ribbon.rotation.x = Math.PI / 2 - 0.32;
+            ribbon.castShadow = true;
+            plumeGroup.add(ribbon);
+
+            // Radiant glowing solar eye-spot at each tail plume tip
+            const tipOrb = new THREE.Mesh(new THREE.OctahedronGeometry(isCenter ? 0.075 : 0.055, 0), matSolarCore);
+            tipOrb.scale.set(0.85, 0.45, 1.35);
+            tipOrb.position.set(0, -Math.sin(0.32) * len * 0.88, -Math.cos(0.32) * len * 0.88);
+            plumeGroup.add(tipOrb);
+
+            tailGroup.add(plumeGroup);
+        }
+
+        pigeonGroup.userData.tail = tailGroup;
+        pigeonGroup.userData.isUltimatePhoenix = true;
+        pigeonGroup.userData.isUltimateDragon = false;
+        pigeonGroup.userData.isFire = true;
+        pigeonGroup.userData.isGodly = true;
+    },
+
+    // Helper: ICE DRAGON - Majestic quadrupedal frost dragon with glacier-crystal talons, spikes & frost breath
+    createIceDragon: function(pigeonGroup) {
+        const dragonRoot = new THREE.Group();
+        dragonRoot.scale.setScalar(1.34);
+        pigeonGroup.add(dragonRoot);
+
+        // Shimmering glacial-blue & frost-white scale materials
+        const scaleTex = texGen.generateScale('#38bdf8', '#0c4a6e', false);
+        const matScales = new THREE.MeshStandardMaterial({
+            map: scaleTex,
+            color: 0x38bdf8,
+            roughness: 0.25,
+            metalness: 0.4,
+            emissive: 0x0ea5e9,
+            emissiveIntensity: 0.35
+        });
+        const matBelly = new THREE.MeshStandardMaterial({
+            color: 0xe0f2fe,
+            roughness: 0.22,
+            metalness: 0.55,
+            emissive: 0x7dd3fc,
+            emissiveIntensity: 0.28
+        });
+        const matIceCrystal = new THREE.MeshStandardMaterial({
+            color: 0xa5f3fc,
+            emissive: 0x22d3ee,
+            emissiveIntensity: 1.25,
+            roughness: 0.10,
+            metalness: 0.30,
+            transparent: true,
+            opacity: 0.84
+        });
+        const matGlacierClaw = new THREE.MeshStandardMaterial({
+            color: 0xcffafe,
+            emissive: 0x38bdf8,
+            emissiveIntensity: 0.95,
+            roughness: 0.12,
+            metalness: 0.35,
+            transparent: true,
+            opacity: 0.88
+        });
+        const matEyeGlow = new THREE.MeshStandardMaterial({
+            color: 0xe0f2fe,
+            emissive: 0x22d3ee,
+            emissiveIntensity: 2.2,
+            roughness: 0.06
+        });
+        const matPupil = new THREE.MeshBasicMaterial({ color: 0x042f2e });
+        const matWingMembrane = new THREE.MeshStandardMaterial({
+            map: texGen.generateScale('#7dd3fc', '#0369a1', false),
+            color: 0x7dd3fc,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.55,
+            roughness: 0.22,
+            metalness: 0.32,
+            transparent: true,
+            opacity: 0.88,
+            side: THREE.DoubleSide
+        });
+        const matWingBone = new THREE.MeshStandardMaterial({
+            color: 0xbae6fd,
+            roughness: 0.20,
+            metalness: 0.65,
+            emissive: 0x0369a1,
+            emissiveIntensity: 0.30
+        });
+
+        // Frosty cyan PointLight
+        const frostLight = new THREE.PointLight(0x38bdf8, 2.8, 10);
+        frostLight.position.set(0, 1.3, 0.7);
+        dragonRoot.add(frostLight);
+
+        // --- 1. FOUR SCULPTED FROST-CLAWED LEGS (Grounded cleanly at y = 0) ---
+        const buildLeg = (xSide, zPos, isFront) => {
+            const leg = new THREE.Group();
+            leg.position.set(xSide * 0.41, 0, zPos);
+
+            const thigh = new THREE.Mesh(new THREE.SphereGeometry(isFront ? 0.19 : 0.22, 16, 14), matScales);
+            thigh.scale.set(0.85, 1.26, 1.08);
+            thigh.position.set(0, 0.66, 0);
+            thigh.castShadow = true;
+            leg.add(thigh);
+
+            const pHip   = new THREE.Vector3(0, 0.66, 0);
+            const pKnee  = new THREE.Vector3(xSide * 0.06, 0.38, isFront ? -0.08 : 0.10);
+            const pAnkle = new THREE.Vector3(xSide * 0.04, 0.10, isFront ? 0.04 : -0.02);
+
+            leg.add(this.makeBoneSegment(pHip, pKnee, isFront ? 0.125 : 0.145, 0.09, matScales));
+            leg.add(this.makeBoneSegment(pKnee, pAnkle, 0.086, 0.072, matScales));
+
+            const kneeJoint = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 12), matScales);
+            kneeJoint.position.copy(pKnee);
+            leg.add(kneeJoint);
+
+            const kneeCrystal = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.15, 5), matIceCrystal);
+            kneeCrystal.position.set(pKnee.x, pKnee.y, pKnee.z + (isFront ? -0.08 : 0.08));
+            kneeCrystal.rotation.x = isFront ? -Math.PI / 2.2 : Math.PI / 2.2;
+            leg.add(kneeCrystal);
+
+            const footPad = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.125, 0.078, 12), matScales);
+            footPad.position.set(pAnkle.x, 0.039, pAnkle.z + 0.03);
+            footPad.castShadow = true;
+            leg.add(footPad);
+
+            // 3 translucent glacier-crystal forward talons gripping y = 0
+            const clawAngles = [-0.42, 0, 0.42];
+            for (let c = 0; c < clawAngles.length; c++) {
+                const toeGroup = new THREE.Group();
+                toeGroup.position.set(pAnkle.x, 0.039, pAnkle.z + 0.05);
+                toeGroup.rotation.y = clawAngles[c];
+
+                const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.035, 0.105, 8), matScales);
+                toe.rotation.x = Math.PI / 2;
+                toe.position.set(0, 0, 0.058);
+                toeGroup.add(toe);
+
+                const claw = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.15, 5), matGlacierClaw);
+                claw.rotation.x = Math.PI / 2 + 0.22;
+                claw.position.set(0, -0.008, 0.15);
+                claw.castShadow = true;
+                toeGroup.add(claw);
+
+                leg.add(toeGroup);
+            }
+
+            const dewClaw = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.11, 5), matGlacierClaw);
+            dewClaw.rotation.x = -Math.PI / 2.2;
+            dewClaw.position.set(pAnkle.x, 0.034, pAnkle.z - 0.10);
+            leg.add(dewClaw);
+
+            dragonRoot.add(leg);
+        };
+
+        buildLeg( 1,  0.44, true);
+        buildLeg(-1,  0.44, true);
+        buildLeg( 1, -0.46, false);
+        buildLeg(-1, -0.46, false);
+
+        // --- 2. MUSCULAR GLACIAL TORSO & FROSTED SILVER-WHITE BELLY ARMOR PLATES ---
+        const chest = new THREE.Mesh(new THREE.SphereGeometry(0.45, 24, 20), matScales);
+        chest.scale.set(0.94, 0.90, 1.15);
+        chest.position.set(0, 0.84, 0.34);
+        chest.castShadow = true;
+        dragonRoot.add(chest);
+
+        const midTorso = new THREE.Mesh(new THREE.SphereGeometry(0.39, 24, 20), matScales);
+        midTorso.scale.set(0.84, 0.82, 1.26);
+        midTorso.position.set(0, 0.78, -0.10);
+        midTorso.castShadow = true;
+        dragonRoot.add(midTorso);
+
+        const haunches = new THREE.Mesh(new THREE.SphereGeometry(0.37, 20, 16), matScales);
+        haunches.scale.set(0.90, 0.84, 1.04);
+        haunches.position.set(0, 0.76, -0.46);
+        haunches.castShadow = true;
+        dragonRoot.add(haunches);
+
+        // Glowing glacial crystal heart on chest
+        const frostCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.19, 0), matIceCrystal);
+        frostCore.scale.set(0.90, 1.20, 0.62);
+        frostCore.position.set(0, 0.75, 0.65);
+        dragonRoot.add(frostCore);
+
+        // Frosted silver-white armored belly plates
+        for (let i = 0; i < 6; i++) {
+            const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.27 - i * 0.012, 0.29 - i * 0.012, 0.14, 14), matBelly);
+            plate.scale.set(1.0, 0.44, 0.95);
+            plate.rotation.x = Math.PI / 2 - 0.15;
+            plate.position.set(0, 0.50 - Math.sin(i * 0.5) * 0.028, 0.54 - i * 0.19);
+            dragonRoot.add(plate);
+        }
+
+        // Jagged translucent cyan-ice crystal dorsal spikes along torso
+        for (let i = 0; i < 6; i++) {
+            const spine = new THREE.Mesh(new THREE.ConeGeometry(0.062 - i * 0.004, 0.30 - i * 0.015, 5), matIceCrystal);
+            spine.position.set(0, 1.20 - i * 0.03, 0.46 - i * 0.21);
+            spine.rotation.x = -0.52;
+            dragonRoot.add(spine);
+        }
+
+        // --- 3. ARCHED FROST NECK ---
+        const neckPts = [
+            { pos: [0, 1.02, 0.64], r: 0.24 },
+            { pos: [0, 1.20, 0.76], r: 0.21 },
+            { pos: [0, 1.38, 0.85], r: 0.185 },
+            { pos: [0, 1.54, 0.91], r: 0.165 },
+            { pos: [0, 1.66, 0.96], r: 0.155 }
+        ];
+        for (let i = 0; i < neckPts.length; i++) {
+            const np = neckPts[i];
+            const seg = new THREE.Mesh(new THREE.SphereGeometry(np.r, 16, 14), matScales);
+            seg.scale.set(0.94, 1.24, 1.1);
+            seg.position.set(np.pos[0], np.pos[1], np.pos[2]);
+            seg.castShadow = true;
+            dragonRoot.add(seg);
+
+            const scute = new THREE.Mesh(new THREE.BoxGeometry(np.r * 1.15, 0.08, 0.14), matBelly);
+            scute.position.set(0, np.pos[1] - 0.04, np.pos[2] + np.r * 0.82);
+            scute.rotation.x = -0.35;
+            dragonRoot.add(scute);
+
+            const nSpine = new THREE.Mesh(new THREE.ConeGeometry(0.046, 0.24, 5), matIceCrystal);
+            nSpine.position.set(0, np.pos[1] + 0.06, np.pos[2] - np.r * 0.92);
+            nSpine.rotation.x = -0.82;
+            dragonRoot.add(nSpine);
+        }
+
+        // --- 4. FIERCE FROST-HORNED SKULL WITH ICY-CYAN SLIT EYES & CRYSTALLINE CHEEK SPIKES ---
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.72, 1.04);
+        dragonRoot.add(headGroup);
+
+        const skull = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.42), matScales);
+        skull.position.set(0, 0.06, 0.02);
+        skull.castShadow = true;
+        headGroup.add(skull);
+
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.44), matScales);
+        snout.position.set(0, 0.03, 0.36);
+        snout.rotation.x = 0.06;
+        snout.castShadow = true;
+        headGroup.add(snout);
+
+        const noseCrystal = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 5), matIceCrystal);
+        noseCrystal.position.set(0, 0.14, 0.50);
+        noseCrystal.rotation.x = -0.35;
+        headGroup.add(noseCrystal);
+
+        for (let s = -1; s <= 1; s += 2) {
+            const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), matEyeGlow);
+            nostril.position.set(s * 0.075, 0.06, 0.54);
+            headGroup.add(nostril);
+
+            const brow = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.055, 0.22), matBelly);
+            brow.position.set(s * 0.16, 0.15, 0.16);
+            brow.rotation.z = -s * 0.28;
+            brow.rotation.y = s * 0.18;
+            headGroup.add(brow);
+
+            // Glowing icy-cyan slit eye
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 12), matEyeGlow);
+            eye.scale.set(0.75, 0.9, 1.15);
+            eye.position.set(s * 0.165, 0.09, 0.18);
+            headGroup.add(eye);
+
+            const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.075, 0.025), matPupil);
+            pupil.position.set(s * 0.035, 0, 0.045);
+            eye.add(pupil);
+
+            // Sweeping crystalline frost horns
+            const h1 = new THREE.Vector3(s * 0.13, 0.18, -0.06);
+            const h2 = new THREE.Vector3(s * 0.24, 0.36, -0.30);
+            const h3 = new THREE.Vector3(s * 0.31, 0.48, -0.60);
+            const h4 = new THREE.Vector3(s * 0.26, 0.62, -0.80);
+            headGroup.add(this.makeBoneSegment(h1, h2, 0.052, 0.040, matIceCrystal));
+            headGroup.add(this.makeBoneSegment(h2, h3, 0.040, 0.026, matIceCrystal));
+            headGroup.add(this.makeBoneSegment(h3, h4, 0.026, 0.008, matGlacierClaw));
+
+            // Crystalline cheek spikes (2 per side)
+            const cheekSpike1 = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.20, 5), matIceCrystal);
+            cheekSpike1.position.set(s * 0.21, 0.00, -0.08);
+            cheekSpike1.rotation.x = -Math.PI / 2.4;
+            cheekSpike1.rotation.z = -s * 0.48;
+            headGroup.add(cheekSpike1);
+
+            const cheekSpike2 = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.15, 5), matGlacierClaw);
+            cheekSpike2.position.set(s * 0.20, -0.07, -0.02);
+            cheekSpike2.rotation.x = -Math.PI / 2.6;
+            cheekSpike2.rotation.z = -s * 0.58;
+            headGroup.add(cheekSpike2);
+
+            // Upper frost fangs
+            for (let f = 0; f < 3; f++) {
+                const fang = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.068, 5), matGlacierClaw);
+                fang.rotation.x = Math.PI;
+                fang.position.set(s * 0.095, -0.06, 0.26 + f * 0.12);
+                headGroup.add(fang);
+            }
+        }
+
+        // Open lower jaw with frost fangs
+        const lowerJaw = new THREE.Group();
+        lowerJaw.position.set(0, -0.06, 0.08);
+        lowerJaw.rotation.x = 0.28;
+        headGroup.add(lowerJaw);
+
+        const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.085, 0.42), matScales);
+        jawMesh.position.set(0, -0.03, 0.22);
+        lowerJaw.add(jawMesh);
+
+        const chinArmor = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.36), matBelly);
+        chinArmor.position.set(0, -0.065, 0.20);
+        lowerJaw.add(chinArmor);
+
+        for (let s = -1; s <= 1; s += 2) {
+            for (let f = 0; f < 2; f++) {
+                const lFang = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.058, 5), matGlacierClaw);
+                lFang.position.set(s * 0.075, 0.03, 0.22 + f * 0.13);
+                lowerJaw.add(lFang);
+            }
+        }
+
+        // Frosty glowing inner throat
+        const throatGlow = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), matEyeGlow);
+        throatGlow.scale.set(0.9, 0.65, 1.35);
+        throatGlow.position.set(0, -0.04, 0.26);
+        headGroup.add(throatGlow);
+
+        // Mouth anchor for 3D Frost Breath
+        const mouthAnchor = new THREE.Object3D();
+        mouthAnchor.position.set(0, -0.04, 0.56);
+        headGroup.add(mouthAnchor);
+        pigeonGroup.userData.mouthAnchor = mouthAnchor;
+
+        // --- 5. MASSIVE FROST-VEINED BAT-DRAGON WINGS ---
+        const wingL = this.createDragonWing(1, matWingMembrane, matWingBone, 1.55);
+        wingL.position.set(0.36, 1.06, 0.24);
+        wingL.rotation.z = 0.22;
+        dragonRoot.add(wingL);
+
+        const wingR = this.createDragonWing(-1, matWingMembrane, matWingBone, 1.55);
+        wingR.position.set(-0.36, 1.06, 0.24);
+        wingR.rotation.z = -0.22;
+        dragonRoot.add(wingR);
+
+        pigeonGroup.userData.wingL = wingL;
+        pigeonGroup.userData.wingR = wingR;
+        pigeonGroup.userData.isDragonWing = true;
+        pigeonGroup.userData.isUltimateWing = true;
+
+        // --- 6. 6-SEGMENT ICY SPIKED TAIL WITH GLACIAL CRYSTAL BLADE TIP ---
+        const tailRoot = new THREE.Group();
+        tailRoot.position.set(0, 0.74, -0.74);
+        dragonRoot.add(tailRoot);
+
+        let prevPt = new THREE.Vector3(0, 0, 0);
+        const tailPoints = [
+            new THREE.Vector3(0.04, -0.06, -0.32),
+            new THREE.Vector3(0.10, -0.10, -0.64),
+            new THREE.Vector3(0.06, -0.06, -0.96),
+            new THREE.Vector3(-0.04, 0.02, -1.26),
+            new THREE.Vector3(-0.10, 0.14, -1.52),
+            new THREE.Vector3(-0.06, 0.28, -1.74)
+        ];
+
+        for (let i = 0; i < tailPoints.length; i++) {
+            const pt = tailPoints[i];
+            const r1 = 0.21 - i * 0.027;
+            const r2 = Math.max(0.04, r1 - 0.027);
+            tailRoot.add(this.makeBoneSegment(prevPt, pt, r1, r2, matScales));
+
+            const mid = prevPt.clone().add(pt).multiplyScalar(0.5);
+            const tSpine = new THREE.Mesh(new THREE.ConeGeometry(0.042 - i * 0.004, 0.20 - i * 0.015, 5), matIceCrystal);
+            tSpine.position.set(mid.x, mid.y + r1 * 0.9, mid.z);
+            tSpine.rotation.x = -0.5;
+            tailRoot.add(tSpine);
+
+            prevPt = pt;
+        }
+
+        // Translucent glacial crystal spearhead tail tip
+        const iceTip = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), matIceCrystal);
+        iceTip.scale.set(0.75, 0.28, 1.85);
+        iceTip.position.copy(tailPoints[tailPoints.length - 1]);
+        iceTip.position.z -= 0.14;
+        iceTip.rotation.x = 0.28;
+        tailRoot.add(iceTip);
+
+        pigeonGroup.userData.tail = tailRoot;
+        pigeonGroup.userData.isDragonTail = true;
+
+        pigeonGroup.userData.isIceDragon = true;
+        pigeonGroup.userData.isUltimateDragon = true;
+        pigeonGroup.userData.isFire = false;
+    },
+
     // Helper: add standard bird face (eyes + beak)
     addFace: function(headObject, matEye, matBeak) {
         const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 16), matEye);
@@ -3166,6 +3931,14 @@ const pigeonBuilder = {
         }
         if (type === 'shadow_dragon') {
             this.createShadowDragon(pigeonGroup);
+            return pigeonGroup;
+        }
+        if (type === 'ultimate_phoenix') {
+            this.createUltimatePhoenix(pigeonGroup);
+            return pigeonGroup;
+        }
+        if (type === 'ice_dragon') {
+            this.createIceDragon(pigeonGroup);
             return pigeonGroup;
         }
 

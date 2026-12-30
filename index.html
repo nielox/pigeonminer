@@ -43,6 +43,7 @@
                     <span class="icon-diamond">💎</span>
                     <span id="diamond-display">0</span>
                 </div>
+                <button class="icon-btn" id="btn-controller" onclick="controller.connectDualSense()" title="Connect DualSense Controller" aria-label="Connect DualSense Controller">🎮</button>
                 <button class="icon-btn" id="btn-camera" onclick="if(typeof ui!=='undefined'&&ui.toggleCamera){ui.toggleCamera();}else if(typeof engine!=='undefined'&&engine.resetCamera){engine.resetCamera();}" title="Camera View" aria-label="Camera View">🎥</button>
                 <button class="icon-btn" id="btn-achievements" onclick="ui.openAchievements()" title="Achievements" aria-label="Achievements">🏆</button>
                 <button class="icon-btn" id="btn-mute" onclick="ui.toggleMute()" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
@@ -329,6 +330,7 @@
     <script src="js/pigeons.js"></script>
     <script src="js/engine.js"></script>
     <script src="js/game.js"></script>
+    <script src="js/controller.js"></script>
     <script src="js/ui.js"></script>
 </body>
 </html>
