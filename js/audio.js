@@ -2742,5 +2742,237 @@ const sfx = {
             cOsc.start(t);
             cOsc.stop(t + 0.17);
         }
+    },
+
+    playCatHiss() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Sharp angry feline "HSSSSS!!" filtered white-noise burst (~0.55s)
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.54,
+            filterType: 'bandpass',
+            filterFreq: 3400,
+            filterFreqEnd: 2300,
+            filterQ: 2.1,
+            volume: 0.26,
+            attack: 0.014
+        });
+        // High sibilant spitting air overtone
+        this._noise(ctx, {
+            startTime: now + 0.01,
+            duration: 0.46,
+            filterType: 'highpass',
+            filterFreq: 5200,
+            filterFreqEnd: 3600,
+            filterQ: 1.6,
+            volume: 0.15,
+            attack: 0.012
+        });
+        // Subtle angry feline throat growl underneath
+        this._tone(ctx, {
+            startTime: now + 0.02,
+            duration: 0.42,
+            type: 'sawtooth',
+            freq: 148,
+            freqEnd: 106,
+            filterType: 'bandpass',
+            filterFreq: 380,
+            filterFreqEnd: 260,
+            filterQ: 3.2,
+            volume: 0.11,
+            attack: 0.03
+        });
+        this._tone(ctx, {
+            startTime: now + 0.03,
+            duration: 0.38,
+            type: 'triangle',
+            freq: 154,
+            freqEnd: 112,
+            detune: 18,
+            filterType: 'lowpass',
+            filterFreq: 340,
+            volume: 0.075,
+            attack: 0.035
+        });
+    },
+
+    playLaserZap() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Crisp sci-fi pew-beam laser zap (~0.22s)
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.21,
+            type: 'sawtooth',
+            freq: 2450,
+            freqEnd: 260,
+            filterType: 'lowpass',
+            filterFreq: 5400,
+            filterFreqEnd: 900,
+            volume: 0.14,
+            attack: 0.002
+        });
+        this._tone(ctx, {
+            startTime: now,
+            duration: 0.17,
+            type: 'sine',
+            freq: 3600,
+            freqEnd: 420,
+            volume: 0.11,
+            attack: 0.002
+        });
+        this._noise(ctx, {
+            startTime: now,
+            duration: 0.032,
+            filterType: 'highpass',
+            filterFreq: 3800,
+            filterQ: 2.0,
+            volume: 0.09,
+            attack: 0.001
+        });
+    },
+
+    playLightningStrike() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Sharp electric arc crackles (rapid micro-bursts)
+        for (let i = 0; i < 4; i++) {
+            const t = now + i * 0.026;
+            this._noise(ctx, {
+                startTime: t,
+                duration: 0.032,
+                filterType: 'bandpass',
+                filterFreq: 3600 + i * 480,
+                filterFreqEnd: 1600,
+                filterQ: 2.8,
+                volume: 0.19 - i * 0.025,
+                attack: 0.001
+            });
+            this._tone(ctx, {
+                startTime: t,
+                duration: 0.04,
+                type: 'square',
+                freq: 780 - i * 110,
+                freqEnd: 190,
+                filterType: 'bandpass',
+                filterFreq: 1800,
+                filterQ: 2.0,
+                volume: 0.075,
+                attack: 0.001
+            });
+        }
+        // Short punchy thunder snap (~0.35s)
+        this._tone(ctx, {
+            startTime: now + 0.015,
+            duration: 0.32,
+            type: 'sine',
+            freq: 120,
+            freqEnd: 34,
+            volume: 0.28,
+            attack: 0.004
+        });
+        this._noise(ctx, {
+            startTime: now + 0.02,
+            duration: 0.33,
+            filterType: 'lowpass',
+            filterFreq: 720,
+            filterFreqEnd: 120,
+            filterQ: 1.4,
+            volume: 0.22,
+            attack: 0.005
+        });
+    },
+
+    playRainbowBeam() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Sparkling shimmering prismatic chord sweep (~0.4s)
+        const notes = [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98, 2093.0];
+        for (let i = 0; i < notes.length; i++) {
+            const t = now + i * 0.03;
+            this._tone(ctx, {
+                startTime: t,
+                duration: 0.24,
+                type: 'sine',
+                freq: notes[i],
+                freqEnd: notes[i] * 1.02,
+                detune: (i % 2 === 0 ? 5 : -5),
+                volume: 0.085,
+                attack: 0.005
+            });
+            this._tone(ctx, {
+                startTime: t + 0.008,
+                duration: 0.18,
+                type: 'triangle',
+                freq: notes[i] * 2,
+                volume: 0.032,
+                attack: 0.004
+            });
+        }
+    },
+
+    playEnchantedUnlock() {
+        const ctx = this._ready();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        // Magical fairy harp glissando (~1.3s)
+        const harpScale = [
+            392.00, 493.88, 587.33, 739.99, 880.00,
+            987.77, 1174.66, 1479.98, 1760.00, 1975.53
+        ];
+        for (let i = 0; i < harpScale.length; i++) {
+            const t = now + i * 0.052;
+            this._tone(ctx, {
+                startTime: t,
+                duration: 0.52,
+                type: 'triangle',
+                freq: harpScale[i],
+                detune: -4,
+                volume: 0.095,
+                attack: 0.004
+            });
+            this._tone(ctx, {
+                startTime: t + 0.006,
+                duration: 0.44,
+                type: 'sine',
+                freq: harpScale[i] * 2,
+                detune: 6,
+                volume: 0.038,
+                attack: 0.005
+            });
+        }
+
+        // Celestial chime chord bloom sustaining smoothly out to ~1.3s
+        const chimes = [587.33, 739.99, 880.00, 1174.66, 1479.98, 2349.32];
+        for (let i = 0; i < chimes.length; i++) {
+            const t = now + 0.52 + i * 0.028;
+            this._tone(ctx, {
+                startTime: t,
+                duration: 0.72,
+                type: 'sine',
+                freq: chimes[i],
+                detune: (i % 2 === 0 ? 7 : -7),
+                volume: 0.072,
+                attack: 0.012
+            });
+            this._tone(ctx, {
+                startTime: t + 0.015,
+                duration: 0.58,
+                type: 'triangle',
+                freq: chimes[i] * 1.5,
+                volume: 0.024,
+                attack: 0.01
+            });
+        }
     }
 };

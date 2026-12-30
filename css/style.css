@@ -1285,6 +1285,73 @@ button,
     color: #cbd5e1;
 }
 
+/* Enchanted Box Store Section */
+.enchanted-box-section {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1.5px solid rgba(216, 180, 254, 0.32);
+}
+
+.enchanted-section-title {
+    margin: 0 0 8px 0;
+    font-size: 1.08rem;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    background: linear-gradient(90deg, #f9a8d4, #c084fc, #67e8f9, #fef08a);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: enchantedRainbowFlow 3s linear infinite;
+}
+
+.enchanted-box-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.enchanted-box-btn {
+    font-size: 0.88rem !important;
+    padding: 10px 6px !important;
+    background: linear-gradient(135deg, #db2777, #9333ea) !important;
+    border-color: #f472b6 !important;
+    box-shadow: 0 0 16px rgba(219, 39, 119, 0.45) !important;
+}
+
+.enchanted-box-btn-10 {
+    background: linear-gradient(135deg, #7c3aed, #2563eb) !important;
+    border-color: #a78bfa !important;
+    box-shadow: 0 0 16px rgba(124, 58, 237, 0.48) !important;
+}
+
+.enchanted-box-btn-100 {
+    background: linear-gradient(135deg, #06b6d4, #7c3aed, #ec4899) !important;
+    border-color: #67e8f9 !important;
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.52) !important;
+}
+
+.enchanted-lock-box {
+    padding: 14px 12px;
+    border-radius: 14px;
+    background: linear-gradient(145deg, rgba(46, 16, 101, 0.55), rgba(15, 23, 42, 0.82));
+    border: 1.5px dashed rgba(216, 180, 254, 0.45);
+    box-shadow: inset 0 0 18px rgba(168, 85, 247, 0.18);
+}
+
+.enchanted-lock-title {
+    font-weight: 900;
+    font-size: 0.94rem;
+    color: #e9d5ff;
+    margin-bottom: 4px;
+}
+
+.enchanted-lock-desc {
+    font-size: 0.76rem;
+    color: #cbd5e1;
+    line-height: 1.4;
+}
+
 /* ============================================================
    UPGRADES & REBIRTH CARD
    ============================================================ */
@@ -1653,6 +1720,74 @@ button,
     }
 }
 
+/* ENCHANTED TIER CARDS */
+.inv-item.tier-enchanted_common {
+    background: linear-gradient(155deg, rgba(80, 24, 65, 0.65), rgba(15, 23, 42, 0.88));
+    border-top-color: #f9a8d4;
+    border-left: 3px solid #f472b6;
+    box-shadow: inset 0 0 14px rgba(244, 114, 182, 0.22), 0 0 8px rgba(244, 114, 182, 0.22);
+}
+
+.inv-item.tier-enchanted_rare {
+    background: linear-gradient(155deg, rgba(12, 74, 110, 0.7), rgba(15, 23, 42, 0.9));
+    border-top-color: #67e8f9;
+    border-left: 3px solid #22d3ee;
+    box-shadow: inset 0 0 16px rgba(34, 211, 238, 0.26), 0 0 10px rgba(56, 189, 248, 0.28);
+}
+
+.inv-item.tier-enchanted_mythic {
+    background: linear-gradient(155deg, rgba(76, 29, 149, 0.75), rgba(15, 23, 42, 0.92));
+    border-top-color: #d8b4fe;
+    border-left: 3px solid #c084fc;
+    box-shadow: inset 0 0 18px rgba(192, 132, 252, 0.3), 0 0 12px rgba(168, 85, 247, 0.36);
+}
+
+.inv-item.tier-enchanted_legendary {
+    background: linear-gradient(155deg, rgba(113, 63, 18, 0.78), rgba(59, 7, 100, 0.85));
+    border: 1.5px solid #fde047;
+    border-left: 3px solid #f472b6;
+    box-shadow: inset 0 0 20px rgba(250, 204, 21, 0.3), 0 0 14px rgba(244, 114, 182, 0.42);
+}
+
+.inv-item.tier-enchanted_silent {
+    background: linear-gradient(155deg, rgba(30, 27, 75, 0.9), rgba(12, 74, 110, 0.78));
+    border: 2px solid #e0f2fe;
+    box-shadow: 0 0 14px rgba(103, 232, 249, 0.55), 0 0 24px rgba(232, 121, 249, 0.38), inset 0 0 18px rgba(224, 242, 254, 0.28);
+    animation: enchantedSilentPulse 2.4s ease-in-out infinite;
+}
+
+.inv-item.tier-enchanted_ultimate {
+    background: linear-gradient(155deg, rgba(88, 28, 135, 0.92), rgba(14, 116, 144, 0.84), rgba(157, 23, 77, 0.88));
+    border: 2px solid #67e8f9;
+    box-shadow:
+        0 0 16px rgba(103, 232, 249, 0.8),
+        0 0 30px rgba(236, 72, 153, 0.6),
+        inset 0 0 20px rgba(254, 240, 138, 0.35);
+    animation: enchantedUltimateBorder 2.2s ease-in-out infinite;
+}
+
+@keyframes enchantedSilentPulse {
+    0%, 100% {
+        border-color: #bae6fd;
+        box-shadow: 0 0 12px rgba(103, 232, 249, 0.5), 0 0 22px rgba(192, 132, 252, 0.35), inset 0 0 16px rgba(224, 242, 254, 0.24);
+    }
+    50% {
+        border-color: #f5d0fe;
+        box-shadow: 0 0 20px rgba(244, 114, 182, 0.78), 0 0 32px rgba(103, 232, 249, 0.6), inset 0 0 22px rgba(254, 240, 138, 0.32);
+    }
+}
+
+@keyframes enchantedUltimateBorder {
+    0%, 100% {
+        border-color: #67e8f9;
+        box-shadow: 0 0 16px rgba(103, 232, 249, 0.8), 0 0 30px rgba(192, 132, 252, 0.6), inset 0 0 20px rgba(254, 240, 138, 0.32);
+    }
+    50% {
+        border-color: #f9a8d4;
+        box-shadow: 0 0 24px rgba(244, 114, 182, 0.95), 0 0 42px rgba(250, 204, 21, 0.75), inset 0 0 26px rgba(103, 232, 249, 0.45);
+    }
+}
+
 .qty-badge {
     position: absolute;
     top: -6px;
@@ -1760,6 +1895,76 @@ button,
     }
     50% {
         filter: drop-shadow(0 0 12px rgba(255, 247, 173, 1)) drop-shadow(0 0 24px rgba(255, 102, 0, 0.95));
+    }
+}
+
+/* ENCHANTED RARITY TEXT STYLES */
+.rarity-enchanted_common {
+    color: #f9a8d4;
+    font-weight: 800;
+    text-shadow: 0 0 8px rgba(244, 114, 182, 0.75);
+}
+
+.rarity-enchanted_rare {
+    color: #67e8f9;
+    font-weight: 800;
+    text-shadow: 0 0 10px rgba(34, 211, 238, 0.85);
+}
+
+.rarity-enchanted_mythic {
+    font-weight: 900;
+    background: linear-gradient(90deg, #e879f9, #a855f7, #f472b6);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 8px rgba(192, 132, 252, 0.85));
+    animation: enchantedRainbowFlow 2.6s linear infinite;
+}
+
+.rarity-enchanted_legendary {
+    font-weight: 900;
+    background: linear-gradient(90deg, #fef08a, #f472b6, #fde047, #c084fc);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.9));
+    animation: enchantedRainbowFlow 2.2s linear infinite;
+}
+
+.rarity-enchanted_silent {
+    font-weight: 900;
+    background: linear-gradient(90deg, #ffffff, #67e8f9, #f5d0fe, #fef08a, #ffffff);
+    background-size: 220% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: enchantedRainbowFlow 2s linear infinite, pulseSilent 1.6s ease-in-out infinite;
+}
+
+.rarity-enchanted_ultimate {
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    background: linear-gradient(90deg, #f472b6, #c084fc, #38bdf8, #34d399, #fde047, #f472b6);
+    background-size: 240% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: enchantedRainbowFlow 1.6s linear infinite, enchantedUltimateGlow 1.5s ease-in-out infinite;
+}
+
+@keyframes enchantedRainbowFlow {
+    0% { background-position: 0% center; }
+    100% { background-position: 240% center; }
+}
+
+@keyframes enchantedUltimateGlow {
+    0%, 100% {
+        filter: drop-shadow(0 0 7px rgba(103, 232, 249, 0.95)) drop-shadow(0 0 16px rgba(236, 72, 153, 0.75));
+    }
+    50% {
+        filter: drop-shadow(0 0 13px rgba(254, 240, 138, 1)) drop-shadow(0 0 26px rgba(168, 85, 247, 0.95));
     }
 }
 

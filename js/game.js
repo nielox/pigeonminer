@@ -52,16 +52,17 @@ const game = {
         if (btoa(pwd.toLowerCase().trim()) === 'c2lnZW9u') {
             ui.closeModal('modal-secret');
             // Activate Hacker Mode!
-            GAME_STATE.bread = 1e20; // 100 Quintillion Bread
-            GAME_STATE.diamonds = 1e20; // 100 Quintillion Diamonds
+            GAME_STATE.bread = 1e27; // 1 Octillion Bread (covers all Enchanted Mines!)
+            GAME_STATE.diamonds = 1e27; // 1 Octillion Diamonds
             GAME_STATE.maxSlots = 50;
             GAME_STATE.digSpeed = 5000;
             GAME_STATE.autoSpeed = 5000;
             GAME_STATE.factoryLevel = 5000;
             GAME_STATE.luckLevel = 100;
+            GAME_STATE.enchantedUnlocked = true;
             GAME_STATE.currentMine = MINES.length - 1;
 
-            // Unlock 5 Males and 5 Females of EVERY non-hidden pigeon (including ultimate_dragon & shadow_dragon!)
+            // Unlock 5 Males and 5 Females of EVERY non-hidden pigeon (including all 33 Enchanted Pigeons & Ultimates!)
             for (const key in PIGEON_TYPES) {
                 if (key !== 'base' && !PIGEON_TYPES[key].hidden) {
                     GAME_STATE.inventory[key] = { m: 5, f: 5 };
@@ -119,6 +120,7 @@ const game = {
         if (typeof GAME_STATE.maxCombo !== 'number' || isNaN(GAME_STATE.maxCombo)) GAME_STATE.maxCombo = 0;
         if (typeof GAME_STATE.goldenCaught !== 'number' || isNaN(GAME_STATE.goldenCaught)) GAME_STATE.goldenCaught = 0;
         if (!Array.isArray(GAME_STATE.achievements)) GAME_STATE.achievements = [];
+        if (typeof GAME_STATE.enchantedUnlocked !== 'boolean') GAME_STATE.enchantedUnlocked = false;
 
         if (typeof GAME_STATE.currentMine !== 'number' || isNaN(GAME_STATE.currentMine) || GAME_STATE.currentMine < 0) {
             GAME_STATE.currentMine = 0;
@@ -265,6 +267,7 @@ const game = {
         GAME_STATE.maxCombo = 0;
         GAME_STATE.goldenCaught = 0;
         GAME_STATE.achievements = [];
+        GAME_STATE.enchantedUnlocked = false;
     },
 
     switchSave: function(slot) {
@@ -386,9 +389,33 @@ const game = {
         return this.getPigeonMultiplier() * this.getRebirthMultiplier();
     },
 
+    hasCompletedBasePigeons: function() {
+        if (GAME_STATE.enchantedUnlocked) return true;
+        for (const key in PIGEON_TYPES) {
+            const p = PIGEON_TYPES[key];
+            if (key === 'base' || p.hidden || p.enchanted) continue;
+            const inv = GAME_STATE.inventory[key];
+            if (!inv || (inv.m + inv.f) <= 0) return false;
+        }
+        return true;
+    },
+
+    getBaseCollectionProgress: function() {
+        let owned = 0;
+        let total = 0;
+        for (const key in PIGEON_TYPES) {
+            const p = PIGEON_TYPES[key];
+            if (key === 'base' || p.hidden || p.enchanted) continue;
+            total++;
+            const inv = GAME_STATE.inventory[key];
+            if (inv && (inv.m + inv.f) > 0) owned++;
+        }
+        return { owned: owned, total: total };
+    },
+
     getEffectiveWeight: function(key) {
         const data = PIGEON_TYPES[key];
-        if (!data || key === 'base' || data.rarity === 'ultimate' || data.hidden) return 0;
+        if (!data || key === 'base' || data.rarity === 'ultimate' || data.hidden || data.enchanted) return 0;
         if (this._rarePlusTiers[data.rarity]) {
             return data.chance * this.getLuckMultiplier();
         }
@@ -398,8 +425,32 @@ const game = {
     getTotalWeight: function() {
         let total = 0;
         for (const k in PIGEON_TYPES) {
-            if (k !== 'base' && PIGEON_TYPES[k].rarity !== 'ultimate' && !PIGEON_TYPES[k].hidden) {
+            if (k !== 'base' && PIGEON_TYPES[k].rarity !== 'ultimate' && !PIGEON_TYPES[k].hidden && !PIGEON_TYPES[k].enchanted) {
                 total += this.getEffectiveWeight(k);
+            }
+        }
+        return total;
+    },
+
+    getEnchantedEffectiveWeight: function(key) {
+        const data = PIGEON_TYPES[key];
+        if (!data || !data.enchanted || data.hidden) return 0;
+        if (
+            data.rarity === 'enchanted_mythic' ||
+            data.rarity === 'enchanted_legendary' ||
+            data.rarity === 'enchanted_silent' ||
+            data.rarity === 'enchanted_ultimate'
+        ) {
+            return data.chance * this.getLuckMultiplier();
+        }
+        return data.chance;
+    },
+
+    getEnchantedTotalWeight: function() {
+        let total = 0;
+        for (const k in PIGEON_TYPES) {
+            if (PIGEON_TYPES[k].enchanted && !PIGEON_TYPES[k].hidden) {
+                total += this.getEnchantedEffectiveWeight(k);
             }
         }
         return total;
@@ -590,13 +641,18 @@ const game = {
     upgradeMine: function() {
         const nextMine = MINES[GAME_STATE.currentMine + 1];
         if (nextMine) {
+            if (nextMine.enchanted && !this.hasCompletedBasePigeons()) {
+                this._playSfx('playError');
+                ui.showToast('🔒 Collect all regular pigeons to unlock Enchanted Mine Areas!');
+                return;
+            }
             if (GAME_STATE.bread >= nextMine.unlockCost) {
                 GAME_STATE.bread -= nextMine.unlockCost;
                 GAME_STATE.currentMine++;
                 if (typeof engine !== 'undefined' && engine.buildMine) {
                     engine.buildMine(GAME_STATE.currentMine);
                 }
-                this._playSfx('playUnlock', 'legendary');
+                this._playSfx('playUnlock', nextMine.enchanted ? 'ultimate' : 'legendary');
                 ui.updateStats();
                 if (typeof engine !== 'undefined') engine.shakeIntensity = 0.5;
                 ui.showToast(`Unlocked ${nextMine.name}!`);
@@ -679,7 +735,50 @@ const game = {
         if (c100) c100.innerText = `${ui.formatNumber(GAME_STATE.boxCost * 100)} 🍞`;
         if (c1k) c1k.innerText = `${ui.formatNumber(GAME_STATE.boxCost * 1000)} 🍞`;
         if (c10k) c10k.innerText = `${ui.formatNumber(GAME_STATE.boxCost * 10000)} 🍞`;
+        if (typeof ui !== 'undefined' && typeof ui.updateEnchantedStoreSection === 'function') {
+            ui.updateEnchantedStoreSection();
+        }
         ui.openModal('modal-box-store');
+    },
+
+    buyEnchantedBox: function(amount) {
+        if (isSpinning) return;
+        if (!this.hasCompletedBasePigeons()) {
+            this._playSfx('playError');
+            ui.showToast('🔒 Collect all regular pigeons to unlock Enchanted Boxes!');
+            return;
+        }
+
+        const enchantedBoxCost = 5000000;
+        const totalCost = enchantedBoxCost * amount;
+        if (GAME_STATE.bread >= totalCost) {
+            GAME_STATE.bread -= totalCost;
+            this._playSfx('playUpgrade');
+            ui.updateStats();
+            ui.closeModal('modal-box-store');
+
+            if (amount === 1) {
+                this.executeEnchantedRoulette();
+            } else {
+                this.executeMultiEnchantedBoxes(amount);
+            }
+        } else {
+            this._playSfx('playError');
+            ui.showToast(`Need ${ui.formatNumber(totalCost)} Bread!`);
+        }
+    },
+
+    getRolledEnchantedPigeon: function(totalWeight) {
+        const tw = totalWeight || this.getEnchantedTotalWeight();
+        const roll = Math.random() * tw;
+
+        let cumulative = 0;
+        for (const key in PIGEON_TYPES) {
+            if (!PIGEON_TYPES[key].enchanted || PIGEON_TYPES[key].hidden) continue;
+            cumulative += this.getEnchantedEffectiveWeight(key);
+            if (roll <= cumulative) return key;
+        }
+        return 'e_fairy';
     },
 
     buyCustomBox: function() {
@@ -732,7 +831,7 @@ const game = {
 
         let cumulative = 0;
         for (const key in PIGEON_TYPES) {
-            if (key === 'base' || PIGEON_TYPES[key].rarity === 'ultimate' || PIGEON_TYPES[key].hidden) continue;
+            if (key === 'base' || PIGEON_TYPES[key].rarity === 'ultimate' || PIGEON_TYPES[key].hidden || PIGEON_TYPES[key].enchanted) continue;
             cumulative += this.getEffectiveWeight(key);
             if (roll <= cumulative) return key;
         }
@@ -833,7 +932,7 @@ const game = {
         ui.populateNesting();
 
         const rarity = PIGEON_TYPES[resultType].rarity;
-        if (rarity === 'ultimate') {
+        if (rarity === 'ultimate' || rarity === 'enchanted_ultimate') {
             if (typeof engine !== 'undefined') engine.shakeIntensity = 1.5;
             ui.triggerUltimateFlash();
         }
@@ -894,7 +993,7 @@ const game = {
         const totalItems = 50;
         const winIndex = 43;
 
-        const validKeys = Object.keys(PIGEON_TYPES).filter(k => k !== 'base' && !PIGEON_TYPES[k].hidden);
+        const validKeys = Object.keys(PIGEON_TYPES).filter(k => k !== 'base' && !PIGEON_TYPES[k].hidden && !PIGEON_TYPES[k].enchanted);
 
         for (let i = 0; i < totalItems; i++) {
             let type = wonType;
@@ -981,7 +1080,7 @@ const game = {
             }
 
             for (const key in PIGEON_TYPES) {
-                if (key === 'base' || PIGEON_TYPES[key].rarity === 'ultimate' || PIGEON_TYPES[key].hidden) continue;
+                if (key === 'base' || PIGEON_TYPES[key].rarity === 'ultimate' || PIGEON_TYPES[key].hidden || PIGEON_TYPES[key].enchanted) continue;
                 const chance = this.getEffectiveWeight(key) / totalWeight;
                 const expected = amount * chance;
                 let actual = 0;
@@ -1031,7 +1130,7 @@ const game = {
         container.style.gridTemplateColumns = `repeat(auto-fit, minmax(${size}, 1fr))`;
         document.getElementById('multi-roulette-title').innerText = `Unboxing ${ui.formatNumber(amount)}x...`;
 
-        const validKeys = Object.keys(PIGEON_TYPES).filter(k => k !== 'base' && !PIGEON_TYPES[k].hidden);
+        const validKeys = Object.keys(PIGEON_TYPES).filter(k => k !== 'base' && !PIGEON_TYPES[k].hidden && !PIGEON_TYPES[k].enchanted);
         const visualBoxes = [];
 
         for (let i = 0; i < visualAmount; i++) {
@@ -1086,6 +1185,237 @@ const game = {
                 if (typeof engine !== 'undefined') engine.shakeIntensity = 0.8;
             }
             game._playSfx('playUnlock', highestRarity);
+
+            ui.showUnlockModalMulti(wonTypes, amount, 0);
+            game.checkAchievements();
+        };
+
+        if (amount >= 1000) {
+            setTimeout(function() {
+                game._playSfx('playTick');
+                revealVisualBoxes();
+                setTimeout(finishMulti, 1500);
+            }, 500);
+            return;
+        }
+
+        let spins = 0;
+        const maxSpins = 20;
+        const spinInterval = setInterval(function() {
+            spins++;
+            if (spins % 2 === 0) game._playSfx('playTick');
+            visualBoxes.forEach(function(vb) {
+                const rand = validKeys[Math.floor(Math.random() * validKeys.length)];
+                if (PIGEON_TYPES[rand].iconUrl) vb.img.src = PIGEON_TYPES[rand].iconUrl;
+            });
+
+            if (spins >= maxSpins) {
+                clearInterval(spinInterval);
+                revealVisualBoxes();
+                setTimeout(finishMulti, 1500);
+            }
+        }, 100);
+    },
+
+    executeEnchantedRoulette: function() {
+        isSpinning = true;
+        const totalWeight = this.getEnchantedTotalWeight();
+        const wonType = this.getRolledEnchantedPigeon(totalWeight);
+
+        const strip = document.getElementById('roulette-strip');
+        strip.style.transition = 'none';
+        strip.style.transform = 'translateX(0px)';
+        strip.innerHTML = '';
+
+        const itemWidth = 90;
+        const totalItems = 50;
+        const winIndex = 43;
+
+        const validKeys = Object.keys(PIGEON_TYPES).filter(k => PIGEON_TYPES[k].enchanted && !PIGEON_TYPES[k].hidden);
+
+        for (let i = 0; i < totalItems; i++) {
+            let type = wonType;
+            if (i !== winIndex) {
+                type = validKeys[Math.floor(Math.random() * validKeys.length)];
+            }
+            const div = document.createElement('div');
+            div.className = 'roulette-item';
+
+            const data = PIGEON_TYPES[type] || PIGEON_TYPES.e_fairy;
+            const imgSrc = data.iconUrl
+                ? `<img src="${data.iconUrl}" style="width:60px; height:60px; object-fit:contain; margin-bottom:5px;">`
+                : `<div style="font-size:2rem; margin-bottom:5px;">✨</div>`;
+            div.innerHTML = `${imgSrc}<div class="${data.color}">${data.name}</div>`;
+            strip.appendChild(div);
+        }
+
+        ui.openModal('modal-roulette');
+
+        let tickDelay = 55;
+        let elapsed = 0;
+        const self = this;
+        const scheduleTick = function() {
+            if (!isSpinning || elapsed >= 4700) return;
+            self._playSfx('playTick');
+            elapsed += tickDelay;
+            tickDelay = Math.min(420, Math.floor(tickDelay * 1.13));
+            setTimeout(scheduleTick, tickDelay);
+        };
+        setTimeout(scheduleTick, 60);
+
+        requestAnimationFrame(function() {
+            const container = document.querySelector('.roulette-container');
+            const containerWidth = container ? container.offsetWidth : 300;
+            const targetX = (winIndex * itemWidth) + (itemWidth / 2) - (containerWidth / 2);
+            const randomOffset = (Math.random() - 0.5) * (itemWidth * 0.8);
+            const finalX = targetX + randomOffset;
+
+            void strip.offsetHeight;
+
+            strip.style.transition = 'transform 5s cubic-bezier(0.1, 0.9, 0.2, 1)';
+            strip.style.transform = `translateX(-${finalX}px)`;
+
+            setTimeout(function() {
+                isSpinning = false;
+                ui.closeModal('modal-roulette');
+
+                game.addToInventory(wonType, 1);
+
+                const rarity = PIGEON_TYPES[wonType].rarity;
+                if (rarity === 'enchanted_ultimate') {
+                    if (typeof engine !== 'undefined') engine.shakeIntensity = 1.6;
+                    ui.triggerUltimateFlash();
+                    game._playSfx('playUnlock', 'ultimate');
+                } else if (rarity === 'enchanted_silent' || rarity === 'enchanted_legendary') {
+                    if (typeof engine !== 'undefined') engine.shakeIntensity = 0.9;
+                    game._playSfx('playUnlock', 'silent');
+                } else {
+                    game._playSfx('playUnlock', 'mythic');
+                }
+
+                ui.showUnlockModalSingle(wonType);
+                game.checkAchievements();
+            }, 5500);
+        });
+    },
+
+    executeMultiEnchantedBoxes: function(amount) {
+        ui.showToast(`✨ Unboxing ${ui.formatNumber(amount)} Enchanted Boxes...`);
+        isSpinning = true;
+
+        const totalWeight = this.getEnchantedTotalWeight();
+        const wonTypes = [];
+
+        if (amount > 10000) {
+            let totalWon = 0;
+            for (const key in PIGEON_TYPES) {
+                if (!PIGEON_TYPES[key].enchanted || PIGEON_TYPES[key].hidden) continue;
+                const chance = this.getEnchantedEffectiveWeight(key) / totalWeight;
+                const expected = amount * chance;
+                let actual = 0;
+                if (expected < 1) {
+                    if (Math.random() < expected) actual = 1;
+                } else {
+                    const variance = expected * 0.1 * (Math.random() - 0.5);
+                    actual = Math.max(0, Math.floor(expected + variance));
+                }
+                if (actual > 0) {
+                    totalWon += actual;
+                    this.addToInventory(key, actual);
+                    for (let j = 0; j < Math.min(actual, 100); j++) wonTypes.push(key);
+                }
+            }
+            if (totalWon < amount) {
+                const remainder = amount - totalWon;
+                this.addToInventory('e_fairy', remainder);
+                for (let j = 0; j < Math.min(remainder, 50); j++) wonTypes.push('e_fairy');
+            }
+        } else {
+            for (let i = 0; i < amount; i++) {
+                const roll = this.getRolledEnchantedPigeon(totalWeight);
+                wonTypes.push(roll);
+                this.addToInventory(roll, 1);
+            }
+        }
+
+        let highestRank = -1;
+        let highestRarity = 'enchanted_common';
+        for (let i = 0; i < wonTypes.length; i++) {
+            const r = PIGEON_TYPES[wonTypes[i]].rarity;
+            const rank = RARITY_ORDER.indexOf(r);
+            if (rank > highestRank) {
+                highestRank = rank;
+                highestRarity = r;
+            }
+        }
+
+        const container = document.getElementById('multi-roulette-grid');
+        container.innerHTML = '';
+
+        const displayLimit = 50;
+        const visualAmount = Math.min(amount, displayLimit);
+        const size = visualAmount > 30 ? '35px' : (visualAmount > 10 ? '45px' : '60px');
+        container.style.gridTemplateColumns = `repeat(auto-fit, minmax(${size}, 1fr))`;
+        document.getElementById('multi-roulette-title').innerText = `✨ Unboxing ${ui.formatNumber(amount)}x Enchanted...`;
+
+        const validKeys = Object.keys(PIGEON_TYPES).filter(k => PIGEON_TYPES[k].enchanted && !PIGEON_TYPES[k].hidden);
+        const visualBoxes = [];
+
+        for (let i = 0; i < visualAmount; i++) {
+            const box = document.createElement('div');
+            box.style.width = size;
+            box.style.height = size;
+            box.style.background = '#1e1035';
+            box.style.border = '1px solid #c084fc';
+            box.style.borderRadius = '6px';
+            box.style.display = 'flex';
+            box.style.justifyContent = 'center';
+            box.style.alignItems = 'center';
+
+            const img = document.createElement('img');
+            img.style.width = '80%';
+            img.style.height = '80%';
+            img.style.objectFit = 'contain';
+
+            const randStart = validKeys[Math.floor(Math.random() * validKeys.length)];
+            img.src = PIGEON_TYPES[randStart].iconUrl || '';
+
+            box.appendChild(img);
+            container.appendChild(box);
+            visualBoxes.push({ box: box, img: img, finalType: wonTypes[i] || wonTypes[0] || 'e_fairy' });
+        }
+
+        const overflowEl = document.getElementById('multi-roulette-overflow');
+        if (overflowEl) {
+            overflowEl.innerText = amount > displayLimit ? `+${ui.formatNumber(amount - displayLimit)} more opened!` : '';
+        }
+
+        ui.openModal('modal-multi-roulette');
+
+        const revealVisualBoxes = function() {
+            visualBoxes.forEach(function(vb) {
+                const pData = PIGEON_TYPES[vb.finalType] || PIGEON_TYPES.e_fairy;
+                if (pData && pData.iconUrl) {
+                    vb.img.src = pData.iconUrl;
+                    vb.img.style.animation = 'popIn 0.3s forwards';
+                }
+            });
+        };
+
+        const finishMulti = function() {
+            isSpinning = false;
+            ui.closeModal('modal-multi-roulette');
+
+            if (highestRarity === 'enchanted_ultimate') {
+                if (typeof engine !== 'undefined') engine.shakeIntensity = 1.6;
+                ui.triggerUltimateFlash();
+                game._playSfx('playUnlock', 'ultimate');
+            } else if (highestRarity === 'enchanted_silent' || highestRarity === 'enchanted_legendary') {
+                if (typeof engine !== 'undefined') engine.shakeIntensity = 0.9;
+                game._playSfx('playUnlock', 'silent');
+            } else {
+                game._playSfx('playUnlock', 'mythic');
+            }
 
             ui.showUnlockModalMulti(wonTypes, amount, 0);
             game.checkAchievements();
@@ -1258,7 +1588,7 @@ const game = {
             this.addToInventory(type, 1, true); // Buying bypasses 5 limit
             this.checkAchievements();
 
-            if (data.rarity === 'ultimate') {
+            if (data.rarity === 'ultimate' || data.rarity === 'enchanted_ultimate') {
                 if (typeof engine !== 'undefined') engine.shakeIntensity = 1.5;
                 ui.triggerUltimateFlash();
             }

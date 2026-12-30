@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Pigeon Miner 3D</title>
-    <link rel="stylesheet" href="css/style.css?v=20261230c">
+    <link rel="stylesheet" href="css/style.css?v=20261230d">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -112,6 +112,31 @@
                 <button class="btn-sell-big" style="font-size: 1rem; background: linear-gradient(135deg, #3b82f6, #1d4ed8); border-color: #60a5fa;" onclick="game.buyCustomBox()">
                     Open Custom Boxes
                 </button>
+            </div>
+
+            <div id="enchanted-box-section" class="enchanted-box-section">
+                <div id="enchanted-box-unlocked" style="display: none;">
+                    <h3 class="enchanted-section-title">✨ Enchanted Mystery Boxes</h3>
+                    <p class="modal-subtitle" style="margin-bottom: 10px;">Unbox 33 Magical Enchanted Pigeons &amp; 5 Enchanted Ultimates!</p>
+                    <div class="enchanted-box-grid">
+                        <button class="btn-sell-big enchanted-box-btn" onclick="game.buyEnchantedBox(1)">
+                            ✨ Open 1x
+                            <span class="sub">5M 🍞</span>
+                        </button>
+                        <button class="btn-sell-big enchanted-box-btn enchanted-box-btn-10" onclick="game.buyEnchantedBox(10)">
+                            ✨ Open 10x
+                            <span class="sub">50M 🍞</span>
+                        </button>
+                        <button class="btn-sell-big enchanted-box-btn enchanted-box-btn-100" onclick="game.buyEnchantedBox(100)">
+                            ✨ Open 100x
+                            <span class="sub">500M 🍞</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="enchanted-box-locked" class="enchanted-lock-box">
+                    <div class="enchanted-lock-title">🔒 Enchanted Mystery Boxes</div>
+                    <div id="enchanted-lock-progress" class="enchanted-lock-desc">Collect all regular pigeons to unlock 33 Enchanted Pigeons &amp; 5 Fairy Mine Areas!</div>
+                </div>
             </div>
 
             <button class="modal-close" onclick="ui.closeModal('modal-box-store')">Close</button>
@@ -253,6 +278,7 @@
                 <button class="filter-pill rarity-secret" data-filter="secret" onclick="ui.setInventoryFilter('secret')">Secret</button>
                 <button class="filter-pill rarity-silent" data-filter="silent" onclick="ui.setInventoryFilter('silent')">Silent</button>
                 <button class="filter-pill rarity-ultimate" data-filter="ultimate" onclick="ui.setInventoryFilter('ultimate')">Ultimate</button>
+                <button class="filter-pill rarity-enchanted_ultimate" data-filter="enchanted" id="filter-pill-enchanted" onclick="ui.setInventoryFilter('enchanted')">✨ Enchanted</button>
             </div>
 
             <div class="inventory-grid" id="inventory-grid"></div>
@@ -326,13 +352,15 @@
     </div>
 
     <!-- Classic Scripts in Exact Load Order -->
-    <script src="js/config.js?v=20261230c"></script>
-    <script src="js/audio.js?v=20261230c"></script>
-    <script src="js/textures.js?v=20261230c"></script>
-    <script src="js/pigeons.js?v=20261230c"></script>
-    <script src="js/engine.js?v=20261230c"></script>
-    <script src="js/game.js?v=20261230c"></script>
-    <script src="js/controller.js?v=20261230c"></script>
-    <script src="js/ui.js?v=20261230c"></script>
+    <script src="js/config.js?v=20261230d"></script>
+    <script src="js/audio.js?v=20261230d"></script>
+    <script src="js/textures.js?v=20261230d"></script>
+    <script src="js/pigeons.js?v=20261230d"></script>
+    <script src="js/enchanted_pigeons.js?v=20261230d"></script>
+    <script src="js/enchanted_ultimates.js?v=20261230d"></script>
+    <script src="js/engine.js?v=20261230d"></script>
+    <script src="js/game.js?v=20261230d"></script>
+    <script src="js/controller.js?v=20261230d"></script>
+    <script src="js/ui.js?v=20261230d"></script>
 </body>
 </html>

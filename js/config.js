@@ -1,5 +1,8 @@
 // --- GAME CONFIG & DATA ---
-const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary', 'mythic', 'secret', 'silent', 'ultimate'];
+const RARITY_ORDER = [
+    'common', 'rare', 'epic', 'legendary', 'mythic', 'secret', 'silent', 'ultimate',
+    'enchanted_common', 'enchanted_rare', 'enchanted_mythic', 'enchanted_legendary', 'enchanted_silent', 'enchanted_ultimate'
+];
 
 const RARITY_LABELS = {
     common: 'Common',
@@ -9,7 +12,13 @@ const RARITY_LABELS = {
     mythic: 'Mythic',
     secret: 'Secret',
     silent: 'Silent',
-    ultimate: 'ULTIMATE'
+    ultimate: 'ULTIMATE',
+    enchanted_common: 'Enchanted Common',
+    enchanted_rare: 'Enchanted Rare',
+    enchanted_mythic: 'Enchanted Mythic',
+    enchanted_legendary: 'Enchanted Legendary',
+    enchanted_silent: 'Enchanted Silent',
+    enchanted_ultimate: 'ENCHANTED ULTIMATE'
 };
 
 const RARITY_MULTIPLIERS = {
@@ -20,7 +29,13 @@ const RARITY_MULTIPLIERS = {
     mythic: 30,
     secret: 60,
     silent: 100,
-    ultimate: 1000000
+    ultimate: 1000000,
+    enchanted_common: 250,
+    enchanted_rare: 750,
+    enchanted_mythic: 5000,
+    enchanted_legendary: 25000,
+    enchanted_silent: 250000,
+    enchanted_ultimate: 5000000
 };
 
 const SLOT_COSTS = [
@@ -36,7 +51,13 @@ const NEST_COSTS = {
     mythic: 625000,
     secret: 3125000,
     silent: 15625000,
-    ultimate: 100000000
+    ultimate: 100000000,
+    enchanted_common: 5e7,
+    enchanted_rare: 2e8,
+    enchanted_mythic: 1e9,
+    enchanted_legendary: 5e9,
+    enchanted_silent: 2.5e10,
+    enchanted_ultimate: 2e11
 };
 
 const PIGEON_TYPES = {
@@ -95,7 +116,53 @@ const PIGEON_TYPES = {
     ultimate_dragon: { id: 'ultimate_dragon', name: 'Inferno Dragon', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
     shadow_dragon: { id: 'shadow_dragon', name: 'Shadow Dragon', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
     ultimate_phoenix: { id: 'ultimate_phoenix', name: 'Ultimate Phoenix', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
-    ice_dragon: { id: 'ice_dragon', name: 'Ice Dragon', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' }
+    ice_dragon: { id: 'ice_dragon', name: 'Ice Dragon', rarity: 'ultimate', chance: 1e-256, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+
+    // --- ENCHANTED PIGEONS (33) ---
+    // Enchanted Common (5)
+    e_fairy: { id: 'e_fairy', name: 'Fairy Pigeon', rarity: 'enchanted_common', enchanted: true, chance: 20, color: 'rarity-enchanted_common', cost: 1e18, iconUrl: '' },
+    e_cookie: { id: 'e_cookie', name: 'Cookie Pigeon', rarity: 'enchanted_common', enchanted: true, chance: 20, color: 'rarity-enchanted_common', cost: 1e18, iconUrl: '' },
+    e_spider: { id: 'e_spider', name: 'Spider Pigeon', rarity: 'enchanted_common', enchanted: true, chance: 20, color: 'rarity-enchanted_common', cost: 1e18, iconUrl: '' },
+    e_chicken: { id: 'e_chicken', name: 'Chicken Pigeon', rarity: 'enchanted_common', enchanted: true, chance: 20, color: 'rarity-enchanted_common', cost: 1e18, iconUrl: '' },
+    e_berry: { id: 'e_berry', name: 'Berry Pigeon', rarity: 'enchanted_common', enchanted: true, chance: 20, color: 'rarity-enchanted_common', cost: 1e18, iconUrl: '' },
+
+    // Enchanted Rare (6)
+    e_melon: { id: 'e_melon', name: 'Melon Pigeon', rarity: 'enchanted_rare', enchanted: true, chance: 10, color: 'rarity-enchanted_rare', cost: 1e19, iconUrl: '' },
+    e_lemon: { id: 'e_lemon', name: 'Lemon Pigeon', rarity: 'enchanted_rare', enchanted: true, chance: 10, color: 'rarity-enchanted_rare', cost: 1e19, iconUrl: '' },
+    e_strawberry: { id: 'e_strawberry', name: 'Strawberry Pigeon', rarity: 'enchanted_rare', enchanted: true, chance: 10, color: 'rarity-enchanted_rare', cost: 1e19, iconUrl: '' },
+    e_grape: { id: 'e_grape', name: 'Grape Pigeon', rarity: 'enchanted_rare', enchanted: true, chance: 10, color: 'rarity-enchanted_rare', cost: 1e19, iconUrl: '' },
+    e_horse: { id: 'e_horse', name: 'Horse Pigeon', rarity: 'enchanted_rare', enchanted: true, chance: 10, color: 'rarity-enchanted_rare', cost: 1e19, iconUrl: '' },
+    e_water_rare: { id: 'e_water_rare', name: 'Water Pigeon', rarity: 'enchanted_rare', enchanted: true, chance: 10, color: 'rarity-enchanted_rare', cost: 1e19, iconUrl: '' },
+
+    // Enchanted Mythic (6)
+    e_snake: { id: 'e_snake', name: 'Snake Pigeon', rarity: 'enchanted_mythic', enchanted: true, chance: 3, color: 'rarity-enchanted_mythic', cost: 1e20, iconUrl: '' },
+    e_snow_owl: { id: 'e_snow_owl', name: 'Snow Owl Pigeon', rarity: 'enchanted_mythic', enchanted: true, chance: 3, color: 'rarity-enchanted_mythic', cost: 1e20, iconUrl: '' },
+    e_baby: { id: 'e_baby', name: 'Baby Pigeon', rarity: 'enchanted_mythic', enchanted: true, chance: 3, color: 'rarity-enchanted_mythic', cost: 1e20, iconUrl: '' },
+    e_warrior: { id: 'e_warrior', name: 'Warrior Pigeon', rarity: 'enchanted_mythic', enchanted: true, chance: 3, color: 'rarity-enchanted_mythic', cost: 1e20, iconUrl: '' },
+    e_jay: { id: 'e_jay', name: 'Jay Pigeon', rarity: 'enchanted_mythic', enchanted: true, chance: 3, color: 'rarity-enchanted_mythic', cost: 1e20, iconUrl: '' },
+    e_shoebill: { id: 'e_shoebill', name: 'Shoebill Pigeon', rarity: 'enchanted_mythic', enchanted: true, chance: 3, color: 'rarity-enchanted_mythic', cost: 1e20, iconUrl: '' },
+
+    // Enchanted Legendary (6)
+    e_secretary: { id: 'e_secretary', name: 'Secretary Pigeon', rarity: 'enchanted_legendary', enchanted: true, chance: 0.8, color: 'rarity-enchanted_legendary', cost: 1e21, iconUrl: '' },
+    e_blaze: { id: 'e_blaze', name: 'Blaze Pigeon', rarity: 'enchanted_legendary', enchanted: true, chance: 0.8, color: 'rarity-enchanted_legendary', cost: 1e21, iconUrl: '' },
+    e_snowstorm: { id: 'e_snowstorm', name: 'Snowstorm Pigeon', rarity: 'enchanted_legendary', enchanted: true, chance: 0.8, color: 'rarity-enchanted_legendary', cost: 1e21, iconUrl: '' },
+    e_water_legend: { id: 'e_water_legend', name: 'Tidal Water Pigeon', rarity: 'enchanted_legendary', enchanted: true, chance: 0.8, color: 'rarity-enchanted_legendary', cost: 1e21, iconUrl: '' },
+    e_lightning: { id: 'e_lightning', name: 'Lightning Pigeon', rarity: 'enchanted_legendary', enchanted: true, chance: 0.8, color: 'rarity-enchanted_legendary', cost: 1e21, iconUrl: '' },
+    e_prehistoric: { id: 'e_prehistoric', name: 'Prehistoric Pigeon', rarity: 'enchanted_legendary', enchanted: true, chance: 0.8, color: 'rarity-enchanted_legendary', cost: 1e21, iconUrl: '' },
+
+    // Enchanted Silent (5)
+    e_magic_pepper: { id: 'e_magic_pepper', name: 'Magic Pepper', rarity: 'enchanted_silent', enchanted: true, chance: 0.08, color: 'rarity-enchanted_silent', cost: 1e23, iconUrl: '' },
+    e_magic_ozzy: { id: 'e_magic_ozzy', name: 'Magic Ozzy', rarity: 'enchanted_silent', enchanted: true, chance: 0.08, color: 'rarity-enchanted_silent', cost: 1e23, iconUrl: '' },
+    e_zeus: { id: 'e_zeus', name: 'Zeus Pigeon', rarity: 'enchanted_silent', enchanted: true, chance: 0.08, color: 'rarity-enchanted_silent', cost: 1e23, iconUrl: '' },
+    e_laser: { id: 'e_laser', name: 'Laser Pigeon', rarity: 'enchanted_silent', enchanted: true, chance: 0.08, color: 'rarity-enchanted_silent', cost: 1e23, iconUrl: '' },
+    e_fluffy: { id: 'e_fluffy', name: 'Fluffy Pigeon', rarity: 'enchanted_silent', enchanted: true, chance: 0.08, color: 'rarity-enchanted_silent', cost: 1e23, iconUrl: '' },
+
+    // Enchanted Ultimate (5)
+    e_lava_dragon: { id: 'e_lava_dragon', name: 'Lava Dragon', rarity: 'enchanted_ultimate', enchanted: true, chance: 0.002, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    e_river_god: { id: 'e_river_god', name: 'The River God', rarity: 'enchanted_ultimate', enchanted: true, chance: 0.002, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    e_rainbow_dragon: { id: 'e_rainbow_dragon', name: 'The Rainbow Dragon', rarity: 'enchanted_ultimate', enchanted: true, chance: 0.002, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    e_the_cat: { id: 'e_the_cat', name: 'The Cat', rarity: 'enchanted_ultimate', enchanted: true, chance: 0.002, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    e_frost_dragon: { id: 'e_frost_dragon', name: 'Frost Dragon', rarity: 'enchanted_ultimate', enchanted: true, chance: 0.002, color: 'rarity-enchanted_ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' }
 };
 
 // Dynamic Mine Atmospheres
@@ -106,7 +173,12 @@ const MINES = [
     { name: "Amethyst Mine", rockColor: 0x24194a, crystalColor: 0xa855f7, multiplier: 100, unlockCost: 1000000000, skyTop: 0x140b2e, skyBottom: 0xc084fc, lightOffset: 0xe9d5ff, groundBase: '#1b1236', groundAccent: '#0e0820', ambientParticle: 0xd8b4fe },
     { name: "Obsidian Mine", rockColor: 0x141010, crystalColor: 0xf97316, multiplier: 500, unlockCost: 100000000000, skyTop: 0x090200, skyBottom: 0x7c2d12, lightOffset: 0xffb38a, groundBase: '#1c110d', groundAccent: '#0c0604', ambientParticle: 0xfb923c },
     { name: "Cosmic Mine", rockColor: 0x0f172a, crystalColor: 0xe2e8f0, multiplier: 2500, unlockCost: 50000000000000, skyTop: 0x020014, skyBottom: 0x312e81, lightOffset: 0xdbeafe, groundBase: '#0b0d24', groundAccent: '#040512', ambientParticle: 0xffffff },
-    { name: "Inferno Core", rockColor: 0x1c0808, crystalColor: 0xff3b00, multiplier: 15000, unlockCost: 25000000000000000, skyTop: 0x140200, skyBottom: 0xb91c1c, lightOffset: 0xffcc99, groundBase: '#260905', groundAccent: '#120302', ambientParticle: 0xffaa00 }
+    { name: "Inferno Core", rockColor: 0x1c0808, crystalColor: 0xff3b00, multiplier: 15000, unlockCost: 25000000000000000, skyTop: 0x140200, skyBottom: 0xb91c1c, lightOffset: 0xffcc99, groundBase: '#260905', groundAccent: '#120302', ambientParticle: 0xffaa00 },
+    { name: "Fairy Glade", rockColor: 0x3b1d4a, crystalColor: 0xf472b6, multiplier: 100000, unlockCost: 1e18, skyTop: 0x1e0933, skyBottom: 0xf9a8d4, lightOffset: 0xffe4f0, groundBase: '#1b3826', groundAccent: '#0d2116', ambientParticle: 0xf9a8d4, enchanted: true },
+    { name: "Crystal Blossom Grove", rockColor: 0x2e1a47, crystalColor: 0xc084fc, multiplier: 750000, unlockCost: 5e19, skyTop: 0x1a0b2e, skyBottom: 0xe9d5ff, lightOffset: 0xf3e8ff, groundBase: '#26183b', groundAccent: '#140b24', ambientParticle: 0xe879f9, enchanted: true },
+    { name: "Starlight Cloud Kingdom", rockColor: 0x1e293b, crystalColor: 0x38bdf8, multiplier: 5000000, unlockCost: 2e21, skyTop: 0x0c1938, skyBottom: 0xbae6fd, lightOffset: 0xe0f2fe, groundBase: '#1e3a5f', groundAccent: '#0f1f38', ambientParticle: 0xfef08a, enchanted: true },
+    { name: "Imperial Dragon Sanctum", rockColor: 0x29150e, crystalColor: 0xfacc15, multiplier: 40000000, unlockCost: 1e23, skyTop: 0x1c0805, skyBottom: 0xf59e0b, lightOffset: 0xfef3c7, groundBase: '#2e160a', groundAccent: '#170a04', ambientParticle: 0xfde047, enchanted: true },
+    { name: "Aether Eternity Core", rockColor: 0x0f172a, crystalColor: 0x67e8f9, multiplier: 500000000, unlockCost: 5e24, skyTop: 0x040114, skyBottom: 0x38bdf8, lightOffset: 0xffffff, groundBase: '#0b1026', groundAccent: '#030512', ambientParticle: 0x67e8f9, enchanted: true }
 ];
 
 const ACHIEVEMENTS = [
@@ -146,7 +218,8 @@ const GAME_STATE = {
     totalMines: 0,
     maxCombo: 0,
     goldenCaught: 0,
-    achievements: []
+    achievements: [],
+    enchantedUnlocked: false
 };
 
 let CURRENT_SLOT = 1;

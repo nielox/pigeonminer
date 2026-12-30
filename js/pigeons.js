@@ -800,383 +800,501 @@ const pigeonBuilder = {
         pigeonGroup.userData.morphIndex = 0;
     },
 
-    // Truly realistic, uncanny tall gaunt humanoid shadow figure (~3.9 units tall, grounded at y = 0)
-    // Emerges from the smoky dark fog corners with a sculpted gaunt skull, spindly 5-fingered hands,
-    // wide glaring eerie white sclera + glowing crimson irises + pinprick pupils, and a gaping screaming mouth
+    // Truly realistic, uncanny tall gaunt humanoid shadow figure (~4.3 units tall, grounded at y = 0)
+    // Emerges from the smoky dark fog corners with a twisted/tilted gaunt skull, wide unhinged
+    // jagged-toothed screaming mouth, deeply sunken burning crimson-white eyes, 6 writhing jagged
+    // shadow-tendrils sprouting from its hunched back, elongated spider-like fingers, and bright orbiting red lights
     createDarkFigure3D: function() {
         const group = new THREE.Group();
 
         const matVoid = new THREE.MeshStandardMaterial({
-            color: 0x111118,
-            emissive: 0x550810,
-            emissiveIntensity: 0.65,
+            color: 0x0c0b12,
+            emissive: 0x5c060e,
+            emissiveIntensity: 0.72,
             roughness: 0.86,
-            metalness: 0.10
+            metalness: 0.12
         });
         const matBoneShadow = new THREE.MeshStandardMaterial({
-            color: 0x2a181c,
-            emissive: 0x6b0f1a,
-            emissiveIntensity: 0.55,
-            roughness: 0.80,
-            metalness: 0.14
+            color: 0x2c171c,
+            emissive: 0x7a0d18,
+            emissiveIntensity: 0.62,
+            roughness: 0.78,
+            metalness: 0.16
         });
         const matShroud = new THREE.MeshStandardMaterial({
-            color: 0x08070c,
-            emissive: 0x3b050b,
-            emissiveIntensity: 0.45,
+            color: 0x07060b,
+            emissive: 0x42040a,
+            emissiveIntensity: 0.50,
             roughness: 0.94,
             metalness: 0.04,
             side: THREE.DoubleSide
         });
         const matSocket = new THREE.MeshBasicMaterial({ color: 0x000000 });
         const matSclera = new THREE.MeshStandardMaterial({
-            color: 0xfef2f2,
-            emissive: 0xffdcdc,
-            emissiveIntensity: 0.72,
-            roughness: 0.18,
+            color: 0xfff5f5,
+            emissive: 0xffd6d6,
+            emissiveIntensity: 1.05,
+            roughness: 0.14,
             metalness: 0.02
         });
         const matEyeGlint = new THREE.MeshStandardMaterial({
-            color: 0xff1e2d,
-            emissive: 0xff0818,
-            emissiveIntensity: 2.2,
-            roughness: 0.08,
+            color: 0xff2438,
+            emissive: 0xff1024,
+            emissiveIntensity: 2.9,
+            roughness: 0.06,
             metalness: 0.05
         });
+        const matEyeCore = new THREE.MeshBasicMaterial({ color: 0xfff0f0 });
         const matPupil = new THREE.MeshBasicMaterial({ color: 0x000000 });
+        const matTooth = new THREE.MeshStandardMaterial({
+            color: 0xe7dfd5,
+            emissive: 0x4a0d14,
+            emissiveIntensity: 0.35,
+            roughness: 0.42,
+            metalness: 0.08
+        });
 
         // Bright crimson-red PointLight right in front of its face so its staring eyes & screaming skull glow clearly through the fog
-        const redGlowLight = new THREE.PointLight(0xff2233, 6.5, 18);
-        redGlowLight.position.set(0, 2.85, 1.25);
+        const redGlowLight = new THREE.PointLight(0xff1e2d, 7.8, 22);
+        redGlowLight.position.set(0, 3.30, 1.35);
         group.add(redGlowLight);
         group.userData.redGlowLight = redGlowLight;
 
-        // Subtle second red rim light behind its shoulders to outline its towering silhouette
-        const redRimLight = new THREE.PointLight(0xdc1428, 3.2, 12);
-        redRimLight.position.set(0, 3.05, -0.95);
+        // Second intense red rim light behind its hunched shoulders & writhing tendrils
+        const redRimLight = new THREE.PointLight(0xdc1428, 4.4, 15);
+        redRimLight.position.set(0, 3.40, -1.05);
         group.add(redRimLight);
         group.userData.redRimLight = redRimLight;
 
-        // Orbiting ring of 4 glowing red orb lights all around the figure
+        // Bright orbiting ring of 6 glowing red orb lights + 2 orbiting crimson PointLights around the figure
         const redOrbRing = new THREE.Group();
-        redOrbRing.position.set(0, 1.8, 0);
+        redOrbRing.position.set(0, 2.15, 0);
         const matRedOrb = new THREE.MeshStandardMaterial({
-            color: 0xff1e2d,
-            emissive: 0xff1e2d,
-            emissiveIntensity: 3.0,
-            roughness: 0.1
+            color: 0xff2636,
+            emissive: 0xff1828,
+            emissiveIntensity: 3.6,
+            roughness: 0.08
         });
         const matRedAura = new THREE.MeshBasicMaterial({
             color: 0xff1e2d,
             transparent: true,
-            opacity: 0.34,
+            opacity: 0.42,
             blending: THREE.AdditiveBlending,
             depthWrite: false
         });
-        const orbGeo = new THREE.SphereGeometry(0.14, 14, 14);
-        const orbAuraGeo = new THREE.SphereGeometry(0.30, 14, 14);
-        for (let i = 0; i < 4; i++) {
-            const ang = (i / 4) * Math.PI * 2;
-            const ox = Math.cos(ang) * 1.15;
-            const oz = Math.sin(ang) * 1.15;
+        const orbGeo = new THREE.SphereGeometry(0.145, 14, 14);
+        const orbAuraGeo = new THREE.SphereGeometry(0.34, 14, 14);
+        for (let i = 0; i < 6; i++) {
+            const ang = (i / 6) * Math.PI * 2;
+            const ox = Math.cos(ang) * 1.28;
+            const oz = Math.sin(ang) * 1.28;
+            const oy = Math.sin(ang * 2) * 0.28;
             const orb = new THREE.Mesh(orbGeo, matRedOrb);
-            orb.position.set(ox, 0, oz);
+            orb.position.set(ox, oy, oz);
             redOrbRing.add(orb);
 
             const aura = new THREE.Mesh(orbAuraGeo, matRedAura);
-            aura.position.set(ox, 0, oz);
+            aura.position.set(ox, oy, oz);
             redOrbRing.add(aura);
+
+            if (i === 0 || i === 3) {
+                const orbitLight = new THREE.PointLight(0xff1e2d, 2.8, 9);
+                orbitLight.position.set(ox, oy, oz);
+                redOrbRing.add(orbitLight);
+            }
         }
         group.add(redOrbRing);
         group.userData.redOrbRing = redOrbRing;
 
-        // Glowing red ground ring right beneath its feet
+        // Glowing red ritual ground ring right beneath its feet
         const matGroundRing = new THREE.MeshStandardMaterial({
             color: 0xff1e2d,
             emissive: 0xff1122,
-            emissiveIntensity: 2.6,
-            roughness: 0.2
+            emissiveIntensity: 3.0,
+            roughness: 0.18
         });
-        const redGroundRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.05, 8, 32), matGroundRing);
+        const redGroundRing = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.055, 8, 36), matGroundRing);
         redGroundRing.rotation.x = Math.PI / 2;
         redGroundRing.position.set(0, 0.06, 0);
         group.add(redGroundRing);
         group.userData.redGroundRing = redGroundRing;
 
-        // --- 1. Trailing tattered layered cloak/shroud skirt widening at the ground (y = 0 to ~2.12) ---
-        const innerCore = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.54, 2.02, 16), matVoid);
-        innerCore.position.set(0, 1.01, 0);
+        // --- 1. Trailing tattered layered cloak/shroud skirt widening at the ground (y = 0 to ~2.38) ---
+        const innerCore = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.58, 2.28, 16), matVoid);
+        innerCore.position.set(0, 1.14, 0);
         innerCore.castShadow = true;
         group.add(innerCore);
 
-        const outerSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.78, 1.98, 22, 1, true), matShroud);
-        outerSkirt.position.set(0, 0.99, -0.02);
+        const outerSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.84, 2.24, 22, 1, true), matShroud);
+        outerSkirt.position.set(0, 1.12, -0.02);
         outerSkirt.castShadow = true;
         group.add(outerSkirt);
 
-        const midMantle = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.64, 1.56, 18, 1, true), matShroud);
-        midMantle.position.set(0, 1.38, -0.04);
-        midMantle.rotation.x = 0.04;
+        const midMantle = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.68, 1.76, 18, 1, true), matShroud);
+        midMantle.position.set(0, 1.56, -0.04);
+        midMantle.rotation.x = 0.05;
         midMantle.castShadow = true;
         group.add(midMantle);
 
         // Hanging wispy tattered shadow tendrils trailing near the ground (y = 0)
-        for (let i = 0; i < 12; i++) {
-            const angle = (i / 12) * Math.PI * 2 + (i % 2) * 0.12;
-            const tendrilH = 0.72 + (i % 3) * 0.24;
-            const tendrilR = 0.07 + (i % 2) * 0.035;
-            const rad = 0.56 + (i % 3) * 0.10;
+        for (let i = 0; i < 14; i++) {
+            const angle = (i / 14) * Math.PI * 2 + (i % 2) * 0.12;
+            const tendrilH = 0.80 + (i % 3) * 0.28;
+            const tendrilR = 0.072 + (i % 2) * 0.036;
+            const rad = 0.60 + (i % 3) * 0.11;
             const tendril = new THREE.Mesh(new THREE.ConeGeometry(tendrilR, tendrilH, 7), matShroud);
             tendril.position.set(
                 Math.cos(angle) * rad,
                 tendrilH * 0.44,
                 Math.sin(angle) * rad - 0.02
             );
-            tendril.rotation.z = -Math.cos(angle) * (0.24 + (i % 3) * 0.06);
-            tendril.rotation.x = Math.sin(angle) * (0.24 + (i % 2) * 0.08);
+            tendril.rotation.z = -Math.cos(angle) * (0.26 + (i % 3) * 0.06);
+            tendril.rotation.x = Math.sin(angle) * (0.26 + (i % 2) * 0.08);
             group.add(tendril);
         }
 
         // --- 2. Narrow gaunt ribcage torso + hunched forward spine + bony collarbones/shoulders ---
-        const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.23, 0.54, 14), matVoid);
-        waist.position.set(0, 2.10, 0.02);
-        waist.rotation.x = 0.10;
+        const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.23, 0.60, 14), matVoid);
+        waist.position.set(0, 2.36, 0.03);
+        waist.rotation.x = 0.12;
         waist.castShadow = true;
         group.add(waist);
 
-        const ribcage = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.15, 0.78, 14), matVoid);
+        const ribcage = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.15, 0.86, 14), matVoid);
         ribcage.scale.set(1.08, 1.0, 0.78);
-        ribcage.position.set(0, 2.60, 0.10);
-        ribcage.rotation.x = 0.22;
+        ribcage.position.set(0, 2.92, 0.12);
+        ribcage.rotation.x = 0.25;
         ribcage.castShadow = true;
         group.add(ribcage);
 
-        // Subtle gaunt protruding rib ridges & sternum
-        const sternum = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.022, 0.52, 8), matBoneShadow);
-        sternum.position.set(0, 2.66, 0.25);
-        sternum.rotation.x = 0.22;
+        // Gaunt protruding rib ridges & sternum
+        const sternum = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.022, 0.56, 8), matBoneShadow);
+        sternum.position.set(0, 2.98, 0.28);
+        sternum.rotation.x = 0.25;
         group.add(sternum);
 
-        for (let r = 0; r < 4; r++) {
-            const ry = 2.40 + r * 0.125;
-            const rz = 0.06 + r * 0.03;
-            const ribScaleX = 0.185 + r * 0.018;
+        for (let r = 0; r < 5; r++) {
+            const ry = 2.66 + r * 0.12;
+            const rz = 0.08 + r * 0.032;
+            const ribScaleX = 0.185 + r * 0.017;
             const ribArc = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.075, 6, 16, Math.PI * 1.15), matBoneShadow);
             ribArc.scale.set(ribScaleX, 0.13, 0.13);
             ribArc.position.set(0, ry, rz + 0.06);
-            ribArc.rotation.x = Math.PI / 2 + 0.24;
+            ribArc.rotation.x = Math.PI / 2 + 0.26;
             ribArc.rotation.z = -Math.PI * 0.075;
             group.add(ribArc);
         }
 
         // Hunched bony spine vertebrae knobs along the back
-        for (let v = 0; v < 6; v++) {
-            const t = v / 5;
-            const vert = new THREE.Mesh(new THREE.SphereGeometry(0.036 - t * 0.004, 8, 8), matBoneShadow);
-            vert.scale.set(0.85, 1.15, 1.35);
-            vert.position.set(0, 2.24 + t * 0.72, -0.10 + t * 0.18 - Math.sin(t * Math.PI) * 0.06);
+        for (let v = 0; v < 7; v++) {
+            const t = v / 6;
+            const vert = new THREE.Mesh(new THREE.SphereGeometry(0.038 - t * 0.004, 8, 8), matBoneShadow);
+            vert.scale.set(0.85, 1.15, 1.38);
+            vert.position.set(0, 2.48 + t * 0.84, -0.10 + t * 0.20 - Math.sin(t * Math.PI) * 0.07);
             group.add(vert);
         }
 
+        // --- 2B. 6 WRITHING JAGGED SHADOW-TENDRILS SPROUTING FROM ITS HUNCHED BACK ---
+        const backTendrils = [];
+        const tendrilConfigs = [
+            { side: -1, y0: 3.16, spreadX: 0.72, riseY: 0.92, backZ: -0.68, twist:  0.34 },
+            { side:  1, y0: 3.16, spreadX: 0.72, riseY: 0.92, backZ: -0.68, twist: -0.34 },
+            { side: -1, y0: 2.86, spreadX: 1.04, riseY: 0.36, backZ: -0.58, twist: -0.28 },
+            { side:  1, y0: 2.86, spreadX: 1.04, riseY: 0.36, backZ: -0.58, twist:  0.28 },
+            { side: -1, y0: 2.54, spreadX: 0.86, riseY: -0.24, backZ: -0.64, twist:  0.24 },
+            { side:  1, y0: 2.54, spreadX: 0.86, riseY: -0.24, backZ: -0.64, twist: -0.24 }
+        ];
+        for (let tIdx = 0; tIdx < tendrilConfigs.length; tIdx++) {
+            const cfg = tendrilConfigs[tIdx];
+            const s = cfg.side;
+            const tendrilGrp = new THREE.Group();
+            tendrilGrp.position.set(s * 0.14, cfg.y0, -0.08);
+
+            const p0 = new THREE.Vector3(0, 0, 0);
+            const p1 = new THREE.Vector3(s * cfg.spreadX * 0.38, cfg.riseY * 0.35 + 0.12, cfg.backZ * 0.45);
+            const p2 = new THREE.Vector3(s * cfg.spreadX * 0.78, cfg.riseY * 0.75 - 0.10, cfg.backZ * 0.82);
+            const p3 = new THREE.Vector3(s * cfg.spreadX * 1.12, cfg.riseY * 1.05 + 0.08, cfg.backZ * 0.56);
+            const p4 = new THREE.Vector3(s * cfg.spreadX * 1.24, cfg.riseY * 1.18 - 0.14, cfg.backZ * 0.18);
+
+            const pts = [p0, p1, p2, p3, p4];
+            const radii = [0.056, 0.044, 0.032, 0.020, 0.005];
+            for (let seg = 0; seg < pts.length - 1; seg++) {
+                tendrilGrp.add(this.makeBoneSegment(pts[seg], pts[seg + 1], radii[seg], radii[seg + 1], (seg % 2 === 0) ? matVoid : matBoneShadow));
+                // Jagged thorn-spike at each bent joint
+                if (seg > 0 && seg < pts.length - 1) {
+                    const barb = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.18, 5), matBoneShadow);
+                    barb.position.copy(pts[seg]);
+                    barb.rotation.z = -s * (0.75 + cfg.twist);
+                    barb.rotation.x = -0.55;
+                    tendrilGrp.add(barb);
+                }
+            }
+
+            // Sharp curved crimson-tinted tip barb
+            const tipBarb = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.16, 5), matBoneShadow);
+            tipBarb.position.copy(p4);
+            tipBarb.rotation.z = -s * 0.9;
+            tipBarb.rotation.x = 0.65;
+            tendrilGrp.add(tipBarb);
+
+            group.add(tendrilGrp);
+            backTendrils.push(tendrilGrp);
+        }
+        group.userData.backTendrils = backTendrils;
+
         // Bony sloping collarbones & gaunt shoulders
-        const pSternumTop = new THREE.Vector3(0, 2.92, 0.22);
-        const pShoulderL = new THREE.Vector3(0.45, 2.85, 0.11);
-        const pShoulderR = new THREE.Vector3(-0.45, 2.85, 0.11);
-        group.add(this.makeBoneSegment(pSternumTop, pShoulderL, 0.034, 0.028, matBoneShadow));
-        group.add(this.makeBoneSegment(pSternumTop, pShoulderR, 0.034, 0.028, matBoneShadow));
+        const pSternumTop = new THREE.Vector3(0, 3.26, 0.25);
+        const pShoulderL = new THREE.Vector3(0.49, 3.18, 0.12);
+        const pShoulderR = new THREE.Vector3(-0.49, 3.18, 0.12);
+        group.add(this.makeBoneSegment(pSternumTop, pShoulderL, 0.036, 0.028, matBoneShadow));
+        group.add(this.makeBoneSegment(pSternumTop, pShoulderR, 0.036, 0.028, matBoneShadow));
 
         // Tattered shoulder shroud drape
-        const shoulderDrape = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.56, 0.42, 16, 1, true), matShroud);
-        shoulderDrape.scale.set(1.12, 1.0, 0.68);
-        shoulderDrape.position.set(0, 2.74, 0.10);
-        shoulderDrape.rotation.x = 0.20;
+        const shoulderDrape = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.60, 0.46, 16, 1, true), matShroud);
+        shoulderDrape.scale.set(1.14, 1.0, 0.68);
+        shoulderDrape.position.set(0, 3.06, 0.12);
+        shoulderDrape.rotation.x = 0.22;
         group.add(shoulderDrape);
 
         // --- 3. Thin elongated hunched neck ---
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.070, 0.096, 0.48, 12), matVoid);
-        neck.position.set(0, 3.16, 0.21);
-        neck.rotation.x = 0.30;
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.098, 0.56, 12), matVoid);
+        neck.position.set(0, 3.52, 0.25);
+        neck.rotation.x = 0.34;
         neck.castShadow = true;
         group.add(neck);
 
         for (let s = -1; s <= 1; s += 2) {
             const tendon = this.makeBoneSegment(
-                new THREE.Vector3(s * 0.055, 2.96, 0.19),
-                new THREE.Vector3(s * 0.038, 3.36, 0.27),
-                0.016, 0.012, matBoneShadow
+                new THREE.Vector3(s * 0.056, 3.28, 0.22),
+                new THREE.Vector3(s * 0.040, 3.74, 0.32),
+                0.017, 0.012, matBoneShadow
             );
             group.add(tendon);
         }
 
-        // --- 4. Articulated long spindly arms (upper arm -> angular elbow -> long forearm -> gaunt palm + 5 crooked bony fingers) ---
+        // --- 4. Articulated long spindly arms + LONGER CROOKED SPIDER-LIKE FINGERS ---
         for (let s = -1; s <= 1; s += 2) {
             const armGroup = new THREE.Group();
-            armGroup.position.set(s * 0.45, 2.85, 0.11);
+            armGroup.position.set(s * 0.49, 3.18, 0.12);
 
             const pSh = new THREE.Vector3(0, 0, 0);
-            const pElb = new THREE.Vector3(s * 0.11, -0.84, 0.03);
-            const pWrist = new THREE.Vector3(s * 0.07, -1.72, 0.22);
+            const pElb = new THREE.Vector3(s * 0.13, -0.96, 0.04);
+            const pWrist = new THREE.Vector3(s * 0.08, -1.96, 0.28);
 
-            const shKnob = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), matBoneShadow);
+            const shKnob = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 10), matBoneShadow);
             shKnob.scale.set(1.05, 0.85, 0.9);
             armGroup.add(shKnob);
 
-            armGroup.add(this.makeBoneSegment(pSh, pElb, 0.048, 0.035, matVoid));
+            armGroup.add(this.makeBoneSegment(pSh, pElb, 0.048, 0.034, matVoid));
 
-            const elbKnob = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), matBoneShadow);
+            const elbKnob = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 10), matBoneShadow);
             elbKnob.position.copy(pElb);
             armGroup.add(elbKnob);
 
-            armGroup.add(this.makeBoneSegment(pElb, pWrist, 0.036, 0.025, matVoid));
+            armGroup.add(this.makeBoneSegment(pElb, pWrist, 0.035, 0.024, matVoid));
 
-            const wristKnob = new THREE.Mesh(new THREE.SphereGeometry(0.030, 8, 8), matBoneShadow);
+            const wristKnob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), matBoneShadow);
             wristKnob.position.copy(pWrist);
             armGroup.add(wristKnob);
 
             // Gaunt palm
             const handGroup = new THREE.Group();
             handGroup.position.copy(pWrist);
-            handGroup.rotation.y = -s * 0.22;
-            handGroup.rotation.x = -0.14;
+            handGroup.rotation.y = -s * 0.24;
+            handGroup.rotation.x = -0.18;
             armGroup.add(handGroup);
 
-            const palm = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), matVoid);
-            palm.scale.set(0.45, 1.55, 0.92);
-            palm.position.set(0, -0.085, 0.01);
+            const palm = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), matVoid);
+            palm.scale.set(0.45, 1.65, 0.95);
+            palm.position.set(0, -0.095, 0.01);
             handGroup.add(palm);
 
-            // 5 long thin crooked bony fingers per hand
+            // 5 elongated, 3-jointed crooked spider-like bony fingers per hand
             const fingerSpecs = [
-                { x: -s * 0.022, z: 0.048, len1: 0.11, len2: 0.10, splayZ: 0.22, splayX: -s * 0.26, curl: 0.34 }, // Thumb
-                { x: 0.0,        z: 0.038, len1: 0.15, len2: 0.14, splayZ: 0.08, splayX: -s * 0.06, curl: 0.28 }, // Index
-                { x: 0.0,        z: 0.012, len1: 0.17, len2: 0.16, splayZ: 0.02, splayX: 0.0,       curl: 0.30 }, // Middle
-                { x: 0.0,        z: -0.016, len1: 0.155, len2: 0.14, splayZ: -0.05, splayX: s * 0.05, curl: 0.32 }, // Ring
-                { x: 0.0,        z: -0.040, len1: 0.125, len2: 0.11, splayZ: -0.12, splayX: s * 0.12, curl: 0.36 }  // Pinky
+                { x: -s * 0.026, z:  0.054, len1: 0.16, len2: 0.15, len3: 0.12, splayZ:  0.34, splayX: -s * 0.34, curl: 0.42 }, // Thumb
+                { x:  0.0,       z:  0.042, len1: 0.22, len2: 0.20, len3: 0.16, splayZ:  0.14, splayX: -s * 0.08, curl: 0.36 }, // Index
+                { x:  0.0,       z:  0.012, len1: 0.25, len2: 0.23, len3: 0.18, splayZ:  0.02, splayX:  0.0,      curl: 0.38 }, // Middle
+                { x:  0.0,       z: -0.018, len1: 0.23, len2: 0.21, len3: 0.16, splayZ: -0.10, splayX:  s * 0.08, curl: 0.40 }, // Ring
+                { x:  0.0,       z: -0.046, len1: 0.18, len2: 0.16, len3: 0.13, splayZ: -0.22, splayX:  s * 0.18, curl: 0.45 }  // Pinky
             ];
             for (let f = 0; f < fingerSpecs.length; f++) {
                 const fs = fingerSpecs[f];
-                const pBase = new THREE.Vector3(fs.x, -0.15, fs.z);
-                const pKnuckle = new THREE.Vector3(
+                const pBase = new THREE.Vector3(fs.x, -0.17, fs.z);
+                const pMid1 = new THREE.Vector3(
                     fs.x + fs.splayX * fs.len1,
-                    -0.15 - fs.len1,
+                    -0.17 - fs.len1,
                     fs.z + fs.splayZ * fs.len1
                 );
+                const pMid2 = new THREE.Vector3(
+                    pMid1.x - s * fs.curl * fs.len2 * 0.65,
+                    pMid1.y - fs.len2 * 0.88,
+                    pMid1.z + fs.splayZ * fs.len2 * 0.5 + 0.04
+                );
                 const pTip = new THREE.Vector3(
-                    pKnuckle.x - s * fs.curl * fs.len2,
-                    pKnuckle.y - fs.len2 * 0.92,
-                    pKnuckle.z + fs.splayZ * fs.len2 * 0.6
+                    pMid2.x - s * fs.curl * fs.len3 * 1.15,
+                    pMid2.y - fs.len3 * 0.72,
+                    pMid2.z + 0.05
                 );
 
-                handGroup.add(this.makeBoneSegment(pBase, pKnuckle, 0.013, 0.010, matVoid));
-                const kn = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 6), matBoneShadow);
-                kn.position.copy(pKnuckle);
-                handGroup.add(kn);
-                handGroup.add(this.makeBoneSegment(pKnuckle, pTip, 0.010, 0.004, matBoneShadow));
+                handGroup.add(this.makeBoneSegment(pBase, pMid1, 0.014, 0.010, matVoid));
+                const kn1 = new THREE.Mesh(new THREE.SphereGeometry(0.013, 6, 6), matBoneShadow);
+                kn1.position.copy(pMid1);
+                handGroup.add(kn1);
+
+                handGroup.add(this.makeBoneSegment(pMid1, pMid2, 0.010, 0.007, matBoneShadow));
+                const kn2 = new THREE.Mesh(new THREE.SphereGeometry(0.010, 6, 6), matBoneShadow);
+                kn2.position.copy(pMid2);
+                handGroup.add(kn2);
+
+                handGroup.add(this.makeBoneSegment(pMid2, pTip, 0.007, 0.0025, matBoneShadow));
             }
 
             group.add(armGroup);
         }
 
-        // --- 5. Sculpted gaunt skull-like hooded/shadowed head (top reaches ~3.90 units) ---
+        // --- 5. Eerie twisted/tilted gaunt skull head (top reaches ~4.30 units) ---
         const headGroup = new THREE.Group();
-        headGroup.position.set(0, 3.53, 0.29);
+        headGroup.position.set(0, 3.92, 0.34);
+        headGroup.rotation.z = 0.14;
+        headGroup.rotation.x = 0.08;
         group.add(headGroup);
 
+        // Inner tilted skull sub-group so even while engine.js sways headGroup.rotation.z,
+        // the skull retains an unnatural permanent eerie head-tilt!
+        const skullTilt = new THREE.Group();
+        skullTilt.rotation.z = 0.16;
+        skullTilt.rotation.y = -0.06;
+        headGroup.add(skullTilt);
+
         // Elongated narrow cranium
-        const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.215, 20, 18), matVoid);
-        cranium.scale.set(0.80, 1.18, 0.94);
-        cranium.position.set(0, 0.10, -0.02);
+        const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.23, 20, 18), matVoid);
+        cranium.scale.set(0.80, 1.24, 0.96);
+        cranium.position.set(0, 0.11, -0.02);
         cranium.castShadow = true;
-        headGroup.add(cranium);
+        skullTilt.add(cranium);
 
         // Shadowed tattered cowl/hood framing the back and crown of the gaunt skull
-        const hood = new THREE.Mesh(new THREE.SphereGeometry(0.265, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.66), matShroud);
-        hood.scale.set(0.92, 1.24, 1.06);
-        hood.position.set(0, 0.11, -0.05);
+        const hood = new THREE.Mesh(new THREE.SphereGeometry(0.285, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.66), matShroud);
+        hood.scale.set(0.92, 1.28, 1.08);
+        hood.position.set(0, 0.12, -0.05);
         hood.rotation.x = -0.34;
         hood.castShadow = true;
-        headGroup.add(hood);
+        skullTilt.add(hood);
 
-        // Gaunt overhanging brow ridge
-        const browRidge = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 10), matBoneShadow);
-        browRidge.scale.set(1.06, 0.26, 0.56);
-        browRidge.position.set(0, 0.115, 0.135);
-        headGroup.add(browRidge);
+        // Gaunt overhanging cracked brow ridge
+        const browRidge = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 10), matBoneShadow);
+        browRidge.scale.set(1.10, 0.28, 0.62);
+        browRidge.position.set(0, 0.125, 0.148);
+        skullTilt.add(browRidge);
 
         // Hollow sunken cheekbones & gaunt zygomatic arches
         for (let s = -1; s <= 1; s += 2) {
-            const cheekBone = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), matBoneShadow);
-            cheekBone.scale.set(0.82, 0.52, 1.18);
-            cheekBone.position.set(s * 0.108, -0.015, 0.125);
-            cheekBone.rotation.y = s * 0.32;
-            headGroup.add(cheekBone);
+            const cheekBone = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), matBoneShadow);
+            cheekBone.scale.set(0.84, 0.54, 1.22);
+            cheekBone.position.set(s * 0.116, -0.015, 0.132);
+            cheekBone.rotation.y = s * 0.34;
+            skullTilt.add(cheekBone);
 
             // Deep sunken dark hollow beneath each cheekbone
-            const cheekHollow = new THREE.Mesh(new THREE.SphereGeometry(0.054, 10, 8), matSocket);
-            cheekHollow.scale.set(0.75, 0.95, 0.65);
-            cheekHollow.position.set(s * 0.088, -0.085, 0.105);
-            headGroup.add(cheekHollow);
+            const cheekHollow = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), matSocket);
+            cheekHollow.scale.set(0.75, 0.98, 0.68);
+            cheekHollow.position.set(s * 0.094, -0.09, 0.112);
+            skullTilt.add(cheekHollow);
         }
 
-        // Narrow nasal bridge ridge
-        const noseBridge = new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.095, 6), matBoneShadow);
-        noseBridge.position.set(0, 0.025, 0.168);
+        // Narrow hollow nasal slit / bridge ridge
+        const noseBridge = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.105, 6), matBoneShadow);
+        noseBridge.position.set(0, 0.028, 0.180);
         noseBridge.rotation.x = 0.18;
-        headGroup.add(noseBridge);
+        skullTilt.add(noseBridge);
 
-        // Narrow gaunt shadowy jaw stretched wide around a terrifying gaping screaming mouth cavity
-        const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.056, 0.27, 12), matVoid);
-        jaw.scale.set(0.96, 1.0, 0.88);
-        jaw.position.set(0, -0.155, 0.075);
+        // Wide unhinged gaunt jaw stretched downward around a horrifying jagged-toothed screaming mouth
+        const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.062, 0.34, 12), matVoid);
+        jaw.scale.set(1.02, 1.0, 0.90);
+        jaw.position.set(0, -0.195, 0.082);
+        jaw.rotation.x = 0.12;
         jaw.castShadow = true;
-        headGroup.add(jaw);
+        skullTilt.add(jaw);
 
-        const chinRidge = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), matBoneShadow);
-        chinRidge.scale.set(0.95, 0.72, 0.88);
-        chinRidge.position.set(0, -0.275, 0.098);
-        headGroup.add(chinRidge);
+        const chinRidge = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), matBoneShadow);
+        chinRidge.scale.set(0.98, 0.72, 0.88);
+        chinRidge.position.set(0, -0.355, 0.112);
+        skullTilt.add(chinRidge);
 
-        // Pale gaunt bony rim framing the stretched screaming mouth
-        const mouthRim = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 8, 18), matBoneShadow);
-        mouthRim.scale.set(0.84, 1.48, 0.65);
-        mouthRim.position.set(0, -0.145, 0.144);
-        headGroup.add(mouthRim);
+        // Pale gaunt bony rim framing the wide unhinged screaming mouth
+        const mouthRim = new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.015, 8, 20), matBoneShadow);
+        mouthRim.scale.set(0.96, 1.68, 0.65);
+        mouthRim.position.set(0, -0.175, 0.156);
+        skullTilt.add(mouthRim);
 
-        // Dark gaping screaming mouth cavity
-        const mouthHollow = new THREE.Mesh(new THREE.SphereGeometry(0.064, 14, 12), matSocket);
-        mouthHollow.scale.set(0.82, 1.48, 0.55);
-        mouthHollow.position.set(0, -0.145, 0.146);
-        headGroup.add(mouthHollow);
+        // Deep pitch-black gaping screaming mouth cavity
+        const mouthHollow = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 12), matSocket);
+        mouthHollow.scale.set(0.94, 1.66, 0.58);
+        mouthHollow.position.set(0, -0.175, 0.158);
+        skullTilt.add(mouthHollow);
 
-        // --- 6. TERRIFYING GLARING EYES: Deep hollow sockets + wide eerie pale-white sclera + glowing crimson irises + tiny pinprick black pupils ---
+        // Upper & lower rows of sharp jagged uneven needle teeth lining the screaming maw
+        const toothGeo = new THREE.ConeGeometry(0.011, 0.058, 5);
+        for (let ti = -3; ti <= 3; ti++) {
+            const frac = ti / 3;
+            const tx = frac * 0.068;
+            const archY = Math.cos(frac * Math.PI * 0.45) * 0.018;
+            const tz = 0.184 - Math.abs(frac) * 0.022;
+
+            // Upper jagged teeth pointing down
+            const uTooth = new THREE.Mesh(toothGeo, matTooth);
+            const uScale = 0.82 + ((Math.abs(ti) % 2 === 0) ? 0.32 : 0.05);
+            uTooth.scale.set(0.9, uScale, 0.9);
+            uTooth.position.set(tx, -0.072 + archY, tz);
+            uTooth.rotation.x = Math.PI + 0.12;
+            uTooth.rotation.z = frac * 0.14;
+            skullTilt.add(uTooth);
+
+            // Lower jagged teeth pointing up
+            const lTooth = new THREE.Mesh(toothGeo, matTooth);
+            const lScale = 0.78 + ((Math.abs(ti) % 2 === 1) ? 0.34 : 0.08);
+            lTooth.scale.set(0.9, lScale, 0.9);
+            lTooth.position.set(tx, -0.278 - archY, tz);
+            lTooth.rotation.x = -0.12;
+            lTooth.rotation.z = -frac * 0.14;
+            skullTilt.add(lTooth);
+        }
+
+        // --- 6. DEEPLY SUNKEN BURNING CRIMSON-WHITE EYES ---
         const eyeGroup = new THREE.Group();
-        eyeGroup.position.set(0, 0.055, 0.142);
-        headGroup.add(eyeGroup);
+        eyeGroup.position.set(0, 0.062, 0.146);
+        skullTilt.add(eyeGroup);
 
         const eyeGlints = [];
         for (let s = -1; s <= 1; s += 2) {
-            // Deeply recessed pitch-black hollow eye socket carved under the brow ridge
-            const socket = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 14), matSocket);
-            socket.scale.set(1.16, 0.94, 0.52);
-            socket.position.set(s * 0.068, 0, -0.008);
+            // Deeply recessed pitch-black hollow eye socket carved deep under the brow ridge
+            const socket = new THREE.Mesh(new THREE.SphereGeometry(0.072, 16, 14), matSocket);
+            socket.scale.set(1.22, 0.98, 0.62);
+            socket.position.set(s * 0.074, 0, -0.012);
             eyeGroup.add(socket);
 
-            // Wide, glaring, eerie pale-white sclera bulging from the hollow socket
-            const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 14), matSclera);
-            sclera.scale.set(1.08, 0.96, 0.68);
-            sclera.position.set(s * 0.068, 0.002, 0.012);
+            // Glaring eerie pale-white sclera deep within the hollow socket
+            const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 14), matSclera);
+            sclera.scale.set(1.10, 0.96, 0.68);
+            sclera.position.set(s * 0.074, 0.002, 0.010);
             eyeGroup.add(sclera);
 
-            // Glowing crimson-red staring iris
-            const iris = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 14), matEyeGlint);
-            iris.scale.set(1.0, 1.0, 0.65);
-            iris.position.set(s * 0.068, 0.002, 0.032);
+            // Burning crimson-red staring iris
+            const iris = new THREE.Mesh(new THREE.SphereGeometry(0.028, 14, 14), matEyeGlint);
+            iris.scale.set(1.0, 1.0, 0.68);
+            iris.position.set(s * 0.074, 0.002, 0.032);
             eyeGroup.add(iris);
             eyeGlints.push(iris);
 
+            // Burning white-hot inner ring glint around the pinprick pupil
+            const burnRing = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 10), matEyeCore);
+            burnRing.scale.set(1.0, 1.0, 0.5);
+            burnRing.position.set(s * 0.074, 0.002, 0.044);
+            eyeGroup.add(burnRing);
+
             // Tiny pinprick pitch-black pupil dead-center for an unhinged stare
-            const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 10), matPupil);
-            pupil.position.set(s * 0.068, 0.002, 0.044);
+            const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 10, 10), matPupil);
+            pupil.position.set(s * 0.074, 0.002, 0.050);
             eyeGroup.add(pupil);
         }
 
@@ -4141,12 +4259,285 @@ const pigeonBuilder = {
         }
     },
 
+    // Helper: REAL European Woodpigeon (Columba palumbus) for 'sunny'
+    // Soft blue-grey head/neck/back/rump, warm vinous-pink breast, crisp white neck patches
+    // with iridescent green-violet collar sheen, dark slate folded wings with crisp white wing-bars,
+    // dark slate tail with black tip band, yellow-orange beak with pink-red base & white cere,
+    // pale yellow-amber eyes, and reddish-pink feet grounded cleanly at y = 0.
+    createWoodpigeon: function(pigeonGroup) {
+        const texBlueGrey = texGen.generateFeather('#7c8a99', '#5b6878');
+        const texBreast   = texGen.generateFeather('#b07c86', '#94626d');
+        const texWing     = texGen.generateFeather('#525e6b', '#3b444f');
+
+        const matBlueGrey = new THREE.MeshStandardMaterial({
+            map: texBlueGrey,
+            color: 0x7c8a99,
+            roughness: 0.84,
+            metalness: 0.05
+        });
+        const matBreast = new THREE.MeshStandardMaterial({
+            map: texBreast,
+            color: 0xb07c86,
+            roughness: 0.86,
+            metalness: 0.04
+        });
+        const matWing = new THREE.MeshStandardMaterial({
+            map: texWing,
+            color: 0x525e6b,
+            roughness: 0.82,
+            metalness: 0.06
+        });
+        const matWhitePatch = new THREE.MeshStandardMaterial({
+            color: 0xf8fafc,
+            roughness: 0.72,
+            metalness: 0.02
+        });
+        const matIridescentGreen = new THREE.MeshStandardMaterial({
+            color: 0x2d7a5e,
+            emissive: 0x10382a,
+            emissiveIntensity: 0.28,
+            roughness: 0.34,
+            metalness: 0.42
+        });
+        const matIridescentViolet = new THREE.MeshStandardMaterial({
+            color: 0x7e4d82,
+            emissive: 0x2a1430,
+            emissiveIntensity: 0.22,
+            roughness: 0.38,
+            metalness: 0.38
+        });
+        const matTailDark = new THREE.MeshStandardMaterial({
+            color: 0x47525e,
+            roughness: 0.84,
+            metalness: 0.05
+        });
+        const matTailBand = new THREE.MeshStandardMaterial({
+            color: 0x181b20,
+            roughness: 0.82,
+            metalness: 0.08
+        });
+        const matBeakTip = new THREE.MeshStandardMaterial({
+            color: 0xf59e0b,
+            roughness: 0.32,
+            metalness: 0.08
+        });
+        const matBeakBase = new THREE.MeshStandardMaterial({
+            color: 0xd94f6a,
+            roughness: 0.38,
+            metalness: 0.05
+        });
+        const matCere = new THREE.MeshStandardMaterial({
+            color: 0xf1f5f9,
+            roughness: 0.55,
+            metalness: 0.02
+        });
+        const matEyeIris = new THREE.MeshStandardMaterial({
+            color: 0xfde047,
+            emissive: 0x854d0e,
+            emissiveIntensity: 0.18,
+            roughness: 0.12,
+            metalness: 0.18
+        });
+        const matPupil = new THREE.MeshBasicMaterial({ color: 0x050507 });
+        const matCatch = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const matFoot = new THREE.MeshStandardMaterial({
+            color: 0xc95a6e,
+            roughness: 0.58,
+            metalness: 0.04
+        });
+
+        // --- 1. Plump real Woodpigeon torso (blue-grey back & rump + warm vinous-pink breast) ---
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 26, 20), matBlueGrey);
+        body.scale.set(0.92, 0.86, 1.38);
+        body.position.set(0, 0.56, -0.02);
+        body.rotation.x = -0.14;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        pigeonGroup.add(body);
+
+        // Warm vinous-pink / dusty-rose full rounded breast
+        const breast = new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 18), matBreast);
+        breast.scale.set(0.96, 1.02, 0.92);
+        breast.position.set(0, 0.58, 0.28);
+        breast.castShadow = true;
+        pigeonGroup.add(breast);
+
+        // Soft pale-grey lower belly & rump transition
+        const rump = new THREE.Mesh(new THREE.SphereGeometry(0.26, 18, 14), matBlueGrey);
+        rump.scale.set(0.95, 0.78, 1.15);
+        rump.position.set(0, 0.48, -0.44);
+        pigeonGroup.add(rump);
+
+        // --- 2. Upright blue-grey neck with iconic crisp WHITE NECK PATCHES & iridescent sheen collar ---
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.235, 0.38, 18), matBlueGrey);
+        neck.position.set(0, 0.88, 0.26);
+        neck.rotation.x = 0.16;
+        neck.castShadow = true;
+        pigeonGroup.add(neck);
+
+        // Subtle iridescent green-violet metallic sheen collar wrapping around mid-neck
+        const sheenGreen = new THREE.Mesh(new THREE.TorusGeometry(0.178, 0.036, 10, 24), matIridescentGreen);
+        sheenGreen.rotation.x = Math.PI / 2 + 0.14;
+        sheenGreen.position.set(0, 0.91, 0.26);
+        pigeonGroup.add(sheenGreen);
+
+        const sheenViolet = new THREE.Mesh(new THREE.TorusGeometry(0.194, 0.032, 10, 24), matIridescentViolet);
+        sheenViolet.rotation.x = Math.PI / 2 + 0.14;
+        sheenViolet.position.set(0, 0.84, 0.27);
+        pigeonGroup.add(sheenViolet);
+
+        // Iconic crisp bright white neck patches on BOTH sides of the neck
+        for (let s = -1; s <= 1; s += 2) {
+            const patch = new THREE.Mesh(new THREE.SphereGeometry(0.088, 16, 14), matWhitePatch);
+            patch.scale.set(0.42, 0.78, 1.24);
+            patch.position.set(s * 0.168, 0.89, 0.23);
+            patch.rotation.y = s * 0.24;
+            patch.rotation.z = -s * 0.14;
+            pigeonGroup.add(patch);
+        }
+
+        // --- 3. Sculpted blue-grey Woodpigeon head, yellow-amber eyes, and yellow-orange/pink-red/white-cere beak ---
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.12, 0.34);
+        pigeonGroup.add(headGroup);
+
+        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.205, 22, 18), matBlueGrey);
+        skull.scale.set(0.92, 0.95, 1.08);
+        skull.castShadow = true;
+        headGroup.add(skull);
+
+        // Realistic two-tone Woodpigeon beak: pink-red base + bright yellow-orange tip + powdery white cere
+        const beakBase = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.12, 14), matBeakBase);
+        beakBase.rotation.x = Math.PI / 2 + 0.08;
+        beakBase.position.set(0, -0.025, 0.22);
+        headGroup.add(beakBase);
+
+        const beakTip = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.14, 14), matBeakTip);
+        beakTip.rotation.x = Math.PI / 2 + 0.10;
+        beakTip.position.set(0, -0.035, 0.31);
+        headGroup.add(beakTip);
+
+        // Powdery white cere (fleshy saddle at top base of beak)
+        const cere = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), matCere);
+        cere.scale.set(1.18, 0.68, 0.95);
+        cere.position.set(0, 0.012, 0.205);
+        headGroup.add(cere);
+
+        // Pale yellow-amber eyes with dark pupils & subtle catchlights
+        for (let s = -1; s <= 1; s += 2) {
+            const iris = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 16), matEyeIris);
+            iris.scale.set(0.72, 1.0, 1.0);
+            iris.position.set(s * 0.168, 0.038, 0.085);
+            headGroup.add(iris);
+
+            const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 12), matPupil);
+            pupil.position.set(s * 0.194, 0.038, 0.095);
+            headGroup.add(pupil);
+
+            const catchDot = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 8), matCatch);
+            catchDot.position.set(s * 0.204, 0.048, 0.108);
+            headGroup.add(catchDot);
+        }
+
+        // --- 4. Dark slate folded wings with CRISP BRIGHT WHITE WING-BARS ---
+        for (let s = -1; s <= 1; s += 2) {
+            const wingGroup = new THREE.Group();
+            wingGroup.position.set(s * 0.37, 0.60, -0.04);
+
+            const wingMain = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 16), matWing);
+            wingMain.scale.set(0.34, 0.80, 1.72);
+            wingMain.rotation.x = -0.14;
+            wingMain.rotation.z = -s * 0.12;
+            wingMain.castShadow = true;
+            wingGroup.add(wingMain);
+
+            // Crisp bright white Woodpigeon wing-bar running along the folded wing edge
+            const wingBar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.068, 0.56), matWhitePatch);
+            wingBar.position.set(s * 0.085, 0.025, 0.04);
+            wingBar.rotation.x = -0.15;
+            wingBar.rotation.y = s * 0.08;
+            wingGroup.add(wingBar);
+
+            // Dark primary feather tips extending cleanly back
+            const wingTip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 10), matTailBand);
+            wingTip.scale.set(0.45, 1.0, 0.85);
+            wingTip.position.set(s * 0.02, -0.06, -0.44);
+            wingTip.rotation.x = -Math.PI / 2 - 0.14;
+            wingGroup.add(wingTip);
+
+            pigeonGroup.add(wingGroup);
+            if (s === 1) pigeonGroup.userData.wingL = wingGroup;
+            else pigeonGroup.userData.wingR = wingGroup;
+        }
+
+        // --- 5. Dark slate tail with crisp BLACK TIP BAND ---
+        const tailGroup = new THREE.Group();
+        tailGroup.position.set(0, 0.42, -0.56);
+        tailGroup.rotation.x = -0.18;
+
+        const tailBase = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.055, 0.56), matTailDark);
+        tailBase.position.set(0, 0, -0.26);
+        tailBase.castShadow = true;
+        tailGroup.add(tailBase);
+
+        // Pale grey subterminal bar + broad black terminal tip band
+        const tailSubBar = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.058, 0.10), matBlueGrey);
+        tailSubBar.position.set(0, 0.002, -0.40);
+        tailGroup.add(tailSubBar);
+
+        const tailTipBand = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.060, 0.18), matTailBand);
+        tailTipBand.position.set(0, 0.003, -0.54);
+        tailTipBand.castShadow = true;
+        tailGroup.add(tailTipBand);
+
+        pigeonGroup.add(tailGroup);
+        pigeonGroup.userData.tail = tailGroup;
+
+        // --- 6. Reddish-pink pigeon legs & 3-toed feet grounded cleanly at y = 0 ---
+        for (let s = -1; s <= 1; s += 2) {
+            // Feathered upper thigh puff
+            const thigh = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), matBlueGrey);
+            thigh.scale.set(0.85, 1.15, 0.95);
+            thigh.position.set(s * 0.15, 0.25, 0.02);
+            pigeonGroup.add(thigh);
+
+            // Slender reddish-pink tarsus
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.020, 0.22, 10), matFoot);
+            leg.position.set(s * 0.15, 0.12, 0.02);
+            leg.castShadow = true;
+            pigeonGroup.add(leg);
+
+            // 3 forward reddish-pink toes resting flat on y = 0
+            for (let t = -1; t <= 1; t++) {
+                const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 0.15, 8), matFoot);
+                toe.rotation.x = Math.PI / 2;
+                toe.rotation.z = -t * 0.34;
+                toe.position.set(s * 0.15 + t * 0.036, 0.014, 0.09);
+                pigeonGroup.add(toe);
+            }
+
+            // Rear hallux toe resting on y = 0
+            const rearToe = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.013, 0.09, 8), matFoot);
+            rearToe.rotation.x = Math.PI / 2;
+            rearToe.position.set(s * 0.15, 0.014, -0.025);
+            pigeonGroup.add(rearToe);
+        }
+    },
+
     // Main factory: builds any pigeon ID from PIGEON_TYPES
     createPigeon: function(type) {
+        if (typeof enchantedBuilder !== 'undefined' && enchantedBuilder.has(type)) {
+            return enchantedBuilder.create(type);
+        }
+
         const pigeonGroup = new THREE.Group();
         pigeonGroup.userData = { jumpVelocity: 0, rotationSpeed: 0, initialY: 0 };
 
         // Dedicated showstopper builders
+        if (type === 'sunny') {
+            this.createWoodpigeon(pigeonGroup);
+            return pigeonGroup;
+        }
         if (type === 'worm') {
             this.createSigeonWorm(pigeonGroup);
             return pigeonGroup;

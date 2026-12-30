@@ -22,6 +22,7 @@ const engine = {
 
     particles: [],
     shockwaves: [],
+    activeBeams: [],
     isAnimatingMine: false,
     mineAnimationProgress: 0,
     mineScale: 1,
@@ -38,6 +39,9 @@ const engine = {
     _lastFireSfxTime: 0,
     _lastShadowSfxTime: 0,
     _lastIceSfxTime: 0,
+    _lastLaserSfxTime: 0,
+    _lastLightningSfxTime: 0,
+    _lastRainbowSfxTime: 0,
 
     // 3D Scary Black Figure & Pitch-Black Fog World state
     darkFigure3D: null,
@@ -80,6 +84,10 @@ const engine = {
     _tmpVec: new THREE.Vector3(),
     _tmpVec2: new THREE.Vector3(),
     _mouthWorldPos: new THREE.Vector3(),
+    _eyeLWorldPos: new THREE.Vector3(),
+    _eyeRWorldPos: new THREE.Vector3(),
+    _beamDir: new THREE.Vector3(),
+    _upVec: new THREE.Vector3(0, 1, 0),
     _mineTargetPos: new THREE.Vector3(0, 1.15, -2.5),
     _tmpColorA: new THREE.Color(),
     _tmpColorB: new THREE.Color(),
@@ -108,6 +116,7 @@ const engine = {
     _sharedFlameGeo: null,
     _sharedSparkGeo: null,
     _sharedSnowGeo: null,
+    _sharedDropGeo: null,
 
     init: function () {
         try {
@@ -136,6 +145,7 @@ const engine = {
             this._sharedFlameGeo = new THREE.DodecahedronGeometry(0.16, 0);
             this._sharedSparkGeo = new THREE.OctahedronGeometry(0.09, 0);
             this._sharedSnowGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.014, 6);
+            this._sharedDropGeo = new THREE.SphereGeometry(0.068, 8, 8);
 
             this.preloadIcons(function () {
                 engine.scene = new THREE.Scene();
@@ -436,86 +446,75 @@ const engine = {
 
             const key = keys[index];
             try {
-                if (key === 'sunny') {
-                    const canvas = document.createElement('canvas');
-                    canvas.width = 256;
-                    canvas.height = 256;
-                    const ctx = canvas.getContext('2d');
-                    const grad = ctx.createRadialGradient(128, 128, 16, 128, 128, 128);
-                    grad.addColorStop(0, '#1e293b');
-                    grad.addColorStop(1, '#020617');
-                    ctx.fillStyle = grad;
-                    ctx.fillRect(0, 0, 256, 256);
-                    ctx.fillStyle = '#ffffff';
-                    ctx.shadowColor = '#38bdf8';
-                    ctx.shadowBlur = 18;
-                    ctx.font = 'bold 148px Arial, sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText('?', 128, 134);
-                    PIGEON_TYPES[key].iconUrl = canvas.toDataURL('image/png');
+                const p = _this.createPigeon(key);
+
+                // Reset camera to default framing before per-model overrides
+                iconCamera.fov = 48;
+                iconCamera.updateProjectionMatrix();
+
+                if (key === 'ultimate_phoenix') {
+                    iconCamera.position.set(2.2, 1.55, 4.3);
+                    iconCamera.lookAt(0, 0.85, 0);
+                    p.position.set(0, -0.05, 0);
+                    p.rotation.y = 0.25;
+                } else if (
+                    key === 'e_lava_dragon' || key === 'e_river_god' || key === 'e_frost_dragon' ||
+                    key === 'e_zeus' || key === 'e_rainbow_dragon' || key === 'e_the_cat' ||
+                    key === 'e_secretary' || key === 'e_shoebill' || key === 'e_prehistoric'
+                ) {
+                    iconCamera.position.set(1.9, 1.35, 3.7);
+                    iconCamera.lookAt(0, 0.55, 0);
+                    p.position.set(0, -0.05, 0);
+                    p.rotation.y = 0.24;
+                } else if (key === 'ultimate_dragon' || key === 'shadow_dragon' || key === 'ice_dragon') {
+                    iconCamera.position.set(1.85, 1.38, 3.65);
+                    iconCamera.lookAt(0, 0.55, 0);
+                    p.position.set(0, -0.05, 0);
+                    p.rotation.y = 0.2;
+                } else if (key === 'hidden_pigeon') {
+                    iconCamera.position.set(1.25, 0.92, 2.85);
+                    iconCamera.lookAt(0, 0.38, 0);
+                    p.position.set(0, -0.15, 0);
+                    p.rotation.y = 0.3;
+                } else if (key === 'friend') {
+                    iconCamera.position.set(0.45, 0.92, 3.05);
+                    iconCamera.lookAt(0, 0.42, 0);
+                    p.position.set(0, -0.22, 0);
+                    p.rotation.y = 0.28;
+                } else if (key === 'worm') {
+                    iconCamera.position.set(1.45, 0.88, 2.65);
+                    iconCamera.lookAt(0, 0.32, 0);
+                    p.position.set(0, -0.12, 0);
+                    p.rotation.y = 0.35;
+                } else if (key === 'ozzy' || key === 'pepper') {
+                    iconCamera.position.set(1.5, 0.85, 2.55);
+                    iconCamera.lookAt(0, 0.35, 0);
+                    p.position.set(0, -0.15, 0);
+                    p.rotation.y = 0.25;
+                } else if (key === 'worca') {
+                    iconCamera.position.set(1.9, 0.85, 2.6);
+                    iconCamera.lookAt(0, 0.4, 0);
+                    p.position.set(0, -0.05, 0);
+                    p.rotation.y = 0.05;
+                } else if (key === 'dino') {
+                    iconCamera.position.set(0.55, 0.75, 2.9);
+                    iconCamera.lookAt(0, 0.22, 0);
+                    p.scale.set(0.65, 0.65, 0.65);
+                    p.position.set(0, -0.5, 0);
+                    p.rotation.y = 0.35;
                 } else {
-                    const p = _this.createPigeon(key);
-
-                    // Reset camera to default framing before per-model overrides
-                    iconCamera.fov = 48;
-                    iconCamera.updateProjectionMatrix();
-
-                    if (key === 'ultimate_phoenix') {
-                        iconCamera.position.set(2.2, 1.55, 4.3);
-                        iconCamera.lookAt(0, 0.85, 0);
-                        p.position.set(0, -0.05, 0);
-                        p.rotation.y = 0.25;
-                    } else if (key === 'ultimate_dragon' || key === 'shadow_dragon' || key === 'ice_dragon') {
-                        iconCamera.position.set(1.85, 1.38, 3.65);
-                        iconCamera.lookAt(0, 0.55, 0);
-                        p.position.set(0, -0.05, 0);
-                        p.rotation.y = 0.2;
-                    } else if (key === 'hidden_pigeon') {
-                        iconCamera.position.set(1.25, 0.92, 2.85);
-                        iconCamera.lookAt(0, 0.38, 0);
-                        p.position.set(0, -0.15, 0);
-                        p.rotation.y = 0.3;
-                    } else if (key === 'friend') {
-                        iconCamera.position.set(0.45, 0.92, 3.05);
-                        iconCamera.lookAt(0, 0.42, 0);
-                        p.position.set(0, -0.22, 0);
-                        p.rotation.y = 0.28;
-                    } else if (key === 'worm') {
-                        iconCamera.position.set(1.45, 0.88, 2.65);
-                        iconCamera.lookAt(0, 0.32, 0);
-                        p.position.set(0, -0.12, 0);
-                        p.rotation.y = 0.35;
-                    } else if (key === 'ozzy' || key === 'pepper') {
-                        iconCamera.position.set(1.5, 0.85, 2.55);
-                        iconCamera.lookAt(0, 0.35, 0);
-                        p.position.set(0, -0.15, 0);
-                        p.rotation.y = 0.25;
-                    } else if (key === 'worca') {
-                        iconCamera.position.set(1.9, 0.85, 2.6);
-                        iconCamera.lookAt(0, 0.4, 0);
-                        p.position.set(0, -0.05, 0);
-                        p.rotation.y = 0.05;
-                    } else if (key === 'dino') {
-                        iconCamera.position.set(0.55, 0.75, 2.9);
-                        iconCamera.lookAt(0, 0.22, 0);
-                        p.scale.set(0.65, 0.65, 0.65);
-                        p.position.set(0, -0.5, 0);
-                        p.rotation.y = 0.35;
-                    } else {
-                        iconCamera.position.set(0, 0.65, 2.75);
-                        iconCamera.lookAt(0, 0.22, 0);
-                        p.position.set(0, -0.28, 0);
-                        p.rotation.y = 0.35;
-                    }
-
-                    iconScene.add(p);
-                    _this.renderer.render(iconScene, iconCamera);
-                    PIGEON_TYPES[key].iconUrl = _this.renderer.domElement.toDataURL('image/png');
-
-                    iconScene.remove(p);
-                    _this.disposeHierarchy(p);
+                    iconCamera.position.set(0, 0.65, 2.75);
+                    iconCamera.lookAt(0, 0.22, 0);
+                    p.position.set(0, -0.28, 0);
+                    p.rotation.y = 0.35;
                 }
+
+                iconScene.add(p);
+                _this.renderer.render(iconScene, iconCamera);
+                PIGEON_TYPES[key].iconUrl = _this.renderer.domElement.toDataURL('image/png');
+
+                iconScene.remove(p);
+                _this.disposeHierarchy(p);
             } catch (e) {
                 console.error('Failed to preload icon:', key, e);
             } finally {
@@ -976,7 +975,11 @@ const engine = {
 
             while (cursor < typesArray.length) {
                 const t = typesArray[cursor];
-                const weight = (t === 'ultimate_phoenix') ? 1.75 : ((t === 'ultimate_dragon' || t === 'shadow_dragon' || t === 'ice_dragon') ? 1.65 : 1.0);
+                const isBigDragon = (
+                    t === 'ultimate_dragon' || t === 'shadow_dragon' || t === 'ice_dragon' ||
+                    t === 'e_lava_dragon' || t === 'e_river_god' || t === 'e_frost_dragon' || t === 'e_rainbow_dragon'
+                );
+                const weight = (t === 'ultimate_phoenix') ? 1.75 : (isBigDragon ? 1.65 : 1.0);
                 if (rowItems.length > 0 && usedUnits + weight > cap) break;
                 rowItems.push({ type: t, weight: weight, slotIndex: cursor });
                 usedUnits += weight;
@@ -1050,6 +1053,28 @@ const engine = {
 
                 if (item.type === 'ultimate_dragon' || item.type === 'shadow_dragon' || item.type === 'ice_dragon' || item.type === 'ultimate_phoenix') {
                     pg.userData.fireBreathTimer = 2.0 + Math.random() * 3.5;
+                }
+                if (pg.userData.isLavaDragon || pg.userData.isRiverGod || item.type === 'e_lava_dragon' || item.type === 'e_river_god') {
+                    pg.userData.loopTimer = 3.0 + Math.random() * 7.0;
+                    pg.userData.loopActive = false;
+                    pg.userData.loopProgress = 0;
+                }
+                if (pg.userData.isFrostDragon || item.type === 'e_frost_dragon') {
+                    pg.userData.frostBeamTimer = 1.8 + Math.random() * 2.0;
+                }
+                if (pg.userData.isZeus || item.type === 'e_zeus') {
+                    pg.userData.zeusBoltTimer = 1.8 + Math.random() * 2.0;
+                }
+                if (pg.userData.isLightningPigeon || item.type === 'e_lightning') {
+                    pg.userData.miniBoltTimer = 1.0 + Math.random() * 1.5;
+                }
+                if (pg.userData.isLaserPigeon || item.type === 'e_laser') {
+                    pg.userData.laserTimer = 1.2 + Math.random() * 1.5;
+                }
+                if (pg.userData.isTheCat || item.type === 'e_the_cat') {
+                    pg.userData.hissTimer = 20.0;
+                    pg.userData.hissState = null;
+                    pg.userData.pawSwipeTimer = 0;
                 }
 
                 this.scene.add(pg);
@@ -1362,6 +1387,519 @@ const engine = {
         this.shockwaves.push(ring);
     },
 
+    spawnBeam: function (startPos, endPos, colorHex, radius, duration, rainbowMode) {
+        if (!this.scene || !startPos || !endPos) return null;
+
+        const dir = this._beamDir.subVectors(endPos, startPos);
+        const dist = dir.length();
+        if (dist < 0.05) return null;
+        dir.normalize();
+
+        const dur = duration || 0.42;
+        const r = radius || 0.075;
+        const mid = new THREE.Vector3().addVectors(startPos, endPos).multiplyScalar(0.5);
+        const quat = new THREE.Quaternion().setFromUnitVectors(this._upVec, dir);
+
+        if (rainbowMode) {
+            const grp = new THREE.Group();
+            grp.position.copy(mid);
+            grp.quaternion.copy(quat);
+
+            // Radiant white inner core
+            const coreGeo = new THREE.CylinderGeometry(r * 0.45, r * 0.55, dist, 10, 1, true);
+            const coreMat = new THREE.MeshBasicMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.95,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                side: THREE.DoubleSide
+            });
+            grp.add(new THREE.Mesh(coreGeo, coreMat));
+
+            // Layered concentric rainbow prism shells
+            const prismColors = [0xff2a6d, 0xffd166, 0x06d6a0, 0x38bdf8, 0xc084fc];
+            for (let i = 0; i < prismColors.length; i++) {
+                const segLen = dist / prismColors.length;
+                const segGeo = new THREE.CylinderGeometry(r * (0.95 + i * 0.14), r * (1.1 + i * 0.14), dist, 10, 1, true);
+                const segMat = new THREE.MeshBasicMaterial({
+                    color: prismColors[i],
+                    transparent: true,
+                    opacity: 0.42,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false,
+                    side: THREE.DoubleSide
+                });
+                const shell = new THREE.Mesh(segGeo, segMat);
+                shell.position.y = (i - (prismColors.length - 1) * 0.5) * (segLen * 0.08);
+                grp.add(shell);
+            }
+
+            // Bright impact orb at the mine rock end
+            const orbGeo = new THREE.SphereGeometry(r * 2.6, 12, 10);
+            const orbMat = new THREE.MeshBasicMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.9,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const orb = new THREE.Mesh(orbGeo, orbMat);
+            orb.position.y = dist * 0.5;
+            grp.add(orb);
+
+            this.scene.add(grp);
+            this.activeBeams.push({
+                mesh: grp,
+                life: dur,
+                maxLife: dur,
+                isGroup: true,
+                isRainbow: true
+            });
+            return grp;
+        }
+
+        const grp = new THREE.Group();
+        grp.position.copy(mid);
+        grp.quaternion.copy(quat);
+
+        const outerGeo = new THREE.CylinderGeometry(r, r * 1.15, dist, 10, 1, true);
+        const outerMat = new THREE.MeshBasicMaterial({
+            color: (colorHex !== undefined) ? colorHex : 0x38bdf8,
+            transparent: true,
+            opacity: 0.85,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide
+        });
+        grp.add(new THREE.Mesh(outerGeo, outerMat));
+
+        const innerGeo = new THREE.CylinderGeometry(r * 0.42, r * 0.48, dist, 8, 1, true);
+        const innerMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.95,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide
+        });
+        grp.add(new THREE.Mesh(innerGeo, innerMat));
+
+        this.scene.add(grp);
+        this.activeBeams.push({
+            mesh: grp,
+            life: dur,
+            maxLife: dur,
+            isGroup: true
+        });
+        return grp;
+    },
+
+    spawnLightningBolt: function (startPos, endPos, colorHex, segments, jitter, duration) {
+        if (!this.scene || !startPos || !endPos) return null;
+
+        const segs = Math.max(3, segments || 8);
+        const jit = (jitter !== undefined) ? jitter : 0.28;
+        const dur = duration || 0.36;
+        const col = (colorHex !== undefined) ? colorHex : 0x38bdf8;
+
+        const dir = this._beamDir.subVectors(endPos, startPos);
+        const dist = dir.length();
+        if (dist < 0.05) return null;
+        dir.normalize();
+
+        // Build perpendicular basis for jagged 3D displacement
+        const refUp = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+        const perpA = new THREE.Vector3().crossVectors(dir, refUp).normalize();
+        const perpB = new THREE.Vector3().crossVectors(dir, perpA).normalize();
+
+        const points = [];
+        for (let i = 0; i <= segs; i++) {
+            const t = i / segs;
+            const pt = new THREE.Vector3().lerpVectors(startPos, endPos, t);
+            if (i > 0 && i < segs) {
+                const env = Math.sin(t * Math.PI);
+                const offA = (Math.random() - 0.5) * 2 * jit * env;
+                const offB = (Math.random() - 0.5) * 2 * jit * env;
+                pt.addScaledVector(perpA, offA);
+                pt.addScaledVector(perpB, offB);
+            }
+            points.push(pt);
+        }
+
+        const grp = new THREE.Group();
+
+        // Bright white core zigzag line
+        const coreGeo = new THREE.BufferGeometry().setFromPoints(points);
+        const coreMat = new THREE.LineBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 1.0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        grp.add(new THREE.Line(coreGeo, coreMat));
+
+        // Glowing cyan-electric outer crackling segments (thin cylinders so it's visibly thick on all GPUs)
+        const cylMat = new THREE.MeshBasicMaterial({
+            color: col,
+            transparent: true,
+            opacity: 0.85,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const tmpSegDir = new THREE.Vector3();
+        const tmpSegMid = new THREE.Vector3();
+        const tmpSegQuat = new THREE.Quaternion();
+        for (let i = 0; i < points.length - 1; i++) {
+            const a = points[i];
+            const b = points[i + 1];
+            tmpSegDir.subVectors(b, a);
+            const segLen = tmpSegDir.length();
+            if (segLen < 0.01) continue;
+            tmpSegDir.normalize();
+            tmpSegMid.addVectors(a, b).multiplyScalar(0.5);
+            tmpSegQuat.setFromUnitVectors(this._upVec, tmpSegDir);
+
+            const segGeo = new THREE.CylinderGeometry(0.032, 0.032, segLen, 5, 1, true);
+            const segMesh = new THREE.Mesh(segGeo, cylMat.clone());
+            segMesh.position.copy(tmpSegMid);
+            segMesh.quaternion.copy(tmpSegQuat);
+            grp.add(segMesh);
+        }
+        cylMat.dispose();
+
+        this.scene.add(grp);
+        this.activeBeams.push({
+            mesh: grp,
+            life: dur,
+            maxLife: dur,
+            isGroup: true,
+            isLightning: true
+        });
+        return grp;
+    },
+
+    spawnRockScratch: function (targetPos) {
+        if (!this.scene) return null;
+
+        const basePos = targetPos ? targetPos.clone() : new THREE.Vector3(
+            this.mineBlock ? this.mineBlock.position.x : 0,
+            (this.mineBlock ? this.mineBlock.position.y : 0) + 1.25,
+            (this.mineBlock ? this.mineBlock.position.z : -2.5) + 1.48
+        );
+
+        const grp = new THREE.Group();
+        grp.position.copy(basePos);
+        // Angle slightly toward camera / squad
+        grp.rotation.z = -0.45 + (Math.random() - 0.5) * 0.25;
+
+        // 3 glowing white/gold claw-scratch slash arcs across the mine rock
+        for (let i = -1; i <= 1; i++) {
+            const curve = new THREE.QuadraticBezierCurve3(
+                new THREE.Vector3(-0.75, i * 0.26 + 0.18, -0.05),
+                new THREE.Vector3(0, i * 0.26 + 0.02, 0.16),
+                new THREE.Vector3(0.75, i * 0.26 - 0.22, -0.05)
+            );
+            const outerGeo = new THREE.TubeGeometry(curve, 12, 0.052, 6, false);
+            const outerMat = new THREE.MeshBasicMaterial({
+                color: 0xfacc15,
+                transparent: true,
+                opacity: 0.9,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            grp.add(new THREE.Mesh(outerGeo, outerMat));
+
+            const innerGeo = new THREE.TubeGeometry(curve, 12, 0.024, 6, false);
+            const innerMat = new THREE.MeshBasicMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 1.0,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            grp.add(new THREE.Mesh(innerGeo, innerMat));
+        }
+
+        const dur = 0.50;
+        this.scene.add(grp);
+        this.activeBeams.push({
+            mesh: grp,
+            life: dur,
+            maxLife: dur,
+            isGroup: true,
+            isScratch: true
+        });
+        return grp;
+    },
+
+    _getMineTargetPos: function (outVec) {
+        if (this.mineBlock) {
+            outVec.set(
+                this.mineBlock.position.x,
+                this.mineBlock.position.y + 1.15,
+                this.mineBlock.position.z
+            );
+        } else {
+            outVec.set(0, 1.15, -2.5);
+        }
+        return outVec;
+    },
+
+    spawnRainbowBeam: function (pg, playSfx) {
+        if (!pg || !this.scene) return;
+        pg.updateMatrixWorld(true);
+        const anchor = pg.userData && pg.userData.mouthAnchor;
+        if (anchor && typeof anchor.getWorldPosition === 'function') {
+            anchor.getWorldPosition(this._mouthWorldPos);
+        } else {
+            this._mouthWorldPos.set(0, 1.05, 0.95).applyMatrix4(pg.matrixWorld);
+        }
+        this._getMineTargetPos(this._mineTargetPos);
+        this.spawnBeam(this._mouthWorldPos, this._mineTargetPos, 0xffffff, 0.14, 0.48, true);
+
+        // Prismatic sparkle burst around beam target
+        const prismCols = [0xff2a6d, 0xffd166, 0x06d6a0, 0x38bdf8, 0xc084fc];
+        for (let i = 0; i < 8; i++) {
+            const sMat = new THREE.MeshBasicMaterial({
+                color: prismCols[i % prismCols.length],
+                transparent: true,
+                opacity: 0.95,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const spark = new THREE.Mesh(this._sharedSparkGeo, sMat);
+            spark.position.copy(this._mineTargetPos);
+            spark.position.x += (Math.random() - 0.5) * 0.7;
+            spark.position.y += (Math.random() - 0.5) * 0.7;
+            spark.position.z += (Math.random() - 0.5) * 0.7;
+            spark.userData = {
+                velocity: new THREE.Vector3((Math.random() - 0.5) * 3.5, 1.2 + Math.random() * 2.5, (Math.random() - 0.5) * 3.5),
+                life: 0.55,
+                maxLife: 0.55,
+                isGoldSpark: true,
+                sharedGeo: true
+            };
+            this.scene.add(spark);
+            this.particles.push(spark);
+        }
+
+        if (playSfx && typeof sfx !== 'undefined' && sfx && typeof sfx.playRainbowBeam === 'function') {
+            const now = performance.now();
+            if (now - this._lastRainbowSfxTime > 450) {
+                this._lastRainbowSfxTime = now;
+                sfx.playRainbowBeam();
+            }
+        }
+    },
+
+    spawnFrostBeam: function (pg, playSfx) {
+        if (!pg || !this.scene) return;
+        pg.updateMatrixWorld(true);
+        const anchor = pg.userData && pg.userData.mouthAnchor;
+        if (anchor && typeof anchor.getWorldPosition === 'function') {
+            anchor.getWorldPosition(this._mouthWorldPos);
+        } else {
+            this._mouthWorldPos.set(0, 1.05, 0.95).applyMatrix4(pg.matrixWorld);
+        }
+        this._getMineTargetPos(this._mineTargetPos);
+        this.spawnBeam(this._mouthWorldPos, this._mineTargetPos, 0x7dd3fc, 0.13, 0.48, false);
+        this._spawnSnowflakeAround(pg, 2.4, 6);
+
+        if (playSfx && typeof sfx !== 'undefined' && sfx) {
+            const now = performance.now();
+            if (now - this._lastIceSfxTime > 650) {
+                this._lastIceSfxTime = now;
+                if (typeof sfx.playIceBreath === 'function') {
+                    sfx.playIceBreath();
+                }
+            }
+        }
+    },
+
+    spawnZeusBolt: function (pg, playSfx) {
+        if (!pg || !this.scene) return;
+        pg.updateMatrixWorld(true);
+        const anchor = pg.userData && pg.userData.mouthAnchor;
+        if (anchor && typeof anchor.getWorldPosition === 'function') {
+            anchor.getWorldPosition(this._mouthWorldPos);
+        } else {
+            this._mouthWorldPos.set(0, 1.25, 0.55).applyMatrix4(pg.matrixWorld);
+        }
+        this._getMineTargetPos(this._mineTargetPos);
+        this.spawnLightningBolt(this._mouthWorldPos, this._mineTargetPos, 0x38bdf8, 9, 0.34, 0.38);
+
+        if (playSfx && typeof sfx !== 'undefined' && sfx && typeof sfx.playLightningStrike === 'function') {
+            const now = performance.now();
+            if (now - this._lastLightningSfxTime > 500) {
+                this._lastLightningSfxTime = now;
+                sfx.playLightningStrike();
+            }
+        }
+    },
+
+    spawnMiniLightningArcs: function (pg) {
+        if (!pg || !this.scene) return;
+        const cx = pg.position.x;
+        const cy = pg.position.y + 0.65;
+        const cz = pg.position.z;
+        for (let k = 0; k < 2; k++) {
+            const a1 = Math.random() * Math.PI * 2;
+            const a2 = a1 + 1.2 + Math.random() * 1.4;
+            const r = 0.55 + Math.random() * 0.35;
+            const sPos = new THREE.Vector3(cx + Math.cos(a1) * r, cy + (Math.random() - 0.3) * 0.65, cz + Math.sin(a1) * r);
+            const ePos = new THREE.Vector3(cx + Math.cos(a2) * r, cy + (Math.random() - 0.3) * 0.65, cz + Math.sin(a2) * r);
+            this.spawnLightningBolt(sPos, ePos, 0x7dd3fc, 6, 0.22, 0.34);
+        }
+    },
+
+    spawnLaserEyes: function (pg, playSfx) {
+        if (!pg || !this.scene) return;
+        pg.updateMatrixWorld(true);
+        const ud = pg.userData || {};
+        if (ud.eyeLAnchor && typeof ud.eyeLAnchor.getWorldPosition === 'function') {
+            ud.eyeLAnchor.getWorldPosition(this._eyeLWorldPos);
+        } else {
+            this._eyeLWorldPos.set(-0.14, 0.92, 0.38).applyMatrix4(pg.matrixWorld);
+        }
+        if (ud.eyeRAnchor && typeof ud.eyeRAnchor.getWorldPosition === 'function') {
+            ud.eyeRAnchor.getWorldPosition(this._eyeRWorldPos);
+        } else {
+            this._eyeRWorldPos.set(0.14, 0.92, 0.38).applyMatrix4(pg.matrixWorld);
+        }
+        this._getMineTargetPos(this._mineTargetPos);
+        this._tmpVec2.copy(this._mineTargetPos);
+        this._tmpVec2.x -= 0.14;
+        this.spawnBeam(this._eyeLWorldPos, this._tmpVec2, 0xff1e42, 0.042, 0.36, false);
+
+        this._tmpVec2.copy(this._mineTargetPos);
+        this._tmpVec2.x += 0.14;
+        this.spawnBeam(this._eyeRWorldPos, this._tmpVec2, 0x22d3ee, 0.042, 0.36, false);
+
+        if (playSfx && typeof sfx !== 'undefined' && sfx && typeof sfx.playLaserZap === 'function') {
+            const now = performance.now();
+            if (now - this._lastLaserSfxTime > 380) {
+                this._lastLaserSfxTime = now;
+                sfx.playLaserZap();
+            }
+        }
+    },
+
+    _spawnSnowflakeAround: function (pg, spread, count) {
+        if (!pg || !this.scene) return;
+        const snowColors = [0xffffff, 0xe0f2fe, 0x7dd3fc, 0x67e8f9];
+        const sp = spread || 2.2;
+        const n = count || 1;
+        for (let i = 0; i < n; i++) {
+            const sMat = new THREE.MeshBasicMaterial({
+                color: snowColors[Math.floor(Math.random() * snowColors.length)],
+                transparent: true,
+                opacity: 0.90,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            const flake = new THREE.Mesh(this._sharedSnowGeo, sMat);
+            flake.scale.setScalar(0.68 + Math.random() * 0.85);
+            flake.position.set(
+                pg.position.x + (Math.random() - 0.5) * sp,
+                pg.position.y + 1.15 + Math.random() * 1.7,
+                pg.position.z + (Math.random() - 0.5) * sp
+            );
+            flake.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+            flake.userData = {
+                velocity: new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.35,
+                    -(0.55 + Math.random() * 0.65),
+                    (Math.random() - 0.5) * 0.35
+                ),
+                life: 2.0 + Math.random() * 1.1,
+                maxLife: 3.1,
+                isSnowflake: true,
+                swirlPhase: Math.random() * Math.PI * 2,
+                swirlAmp: 0.4 + Math.random() * 0.45,
+                rotSpeed: new THREE.Vector3(
+                    (Math.random() - 0.5) * 3.5,
+                    (Math.random() - 0.5) * 3.5,
+                    (Math.random() - 0.5) * 3.5
+                ),
+                sharedGeo: true
+            };
+            this.scene.add(flake);
+            this.particles.push(flake);
+        }
+    },
+
+    _spawnWaterDropAround: function (pg, count) {
+        if (!pg || !this.scene) return;
+        const dropColors = [0x38bdf8, 0x7dd3fc, 0x0ea5e9, 0xbae6fd];
+        const n = count || 1;
+        for (let i = 0; i < n; i++) {
+            const wMat = new THREE.MeshStandardMaterial({
+                color: dropColors[Math.floor(Math.random() * dropColors.length)],
+                emissive: 0x0284c7,
+                emissiveIntensity: 0.35,
+                roughness: 0.08,
+                metalness: 0.15,
+                transparent: true,
+                opacity: 0.88
+            });
+            const drop = new THREE.Mesh(this._sharedDropGeo, wMat);
+            const sc = 0.75 + Math.random() * 0.65;
+            drop.scale.set(sc * 0.85, sc * 1.25, sc * 0.85);
+            drop.position.set(
+                pg.position.x + (Math.random() - 0.5) * 1.5,
+                pg.position.y + 0.55 + Math.random() * 1.25,
+                pg.position.z + (Math.random() - 0.5) * 1.5
+            );
+            drop.userData = {
+                velocity: new THREE.Vector3(
+                    (Math.random() - 0.5) * 0.65,
+                    0.35 - Math.random() * 0.85,
+                    (Math.random() - 0.5) * 0.65
+                ),
+                life: 0.95 + Math.random() * 0.5,
+                maxLife: 1.45,
+                isWaterDrop: true,
+                sharedGeo: true
+            };
+            this.scene.add(drop);
+            this.particles.push(drop);
+        }
+    },
+
+    _spawnMagicSparkleAround: function (pg) {
+        if (!pg || !this.scene) return;
+        const magicCols = [0xc084fc, 0x38bdf8, 0xfde047, 0xf472b6];
+        const sMat = new THREE.MeshBasicMaterial({
+            color: magicCols[Math.floor(Math.random() * magicCols.length)],
+            transparent: true,
+            opacity: 0.92,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const sp = new THREE.Mesh(this._sharedSparkGeo, sMat);
+        sp.scale.setScalar(0.55 + Math.random() * 0.5);
+        sp.position.set(
+            pg.position.x + (Math.random() - 0.5) * 1.15,
+            pg.position.y + 0.15 + Math.random() * 0.95,
+            pg.position.z + (Math.random() - 0.5) * 1.15
+        );
+        sp.userData = {
+            velocity: new THREE.Vector3(
+                (Math.random() - 0.5) * 0.5,
+                0.85 + Math.random() * 1.1,
+                (Math.random() - 0.5) * 0.5
+            ),
+            life: 0.85,
+            maxLife: 0.85,
+            isGoldSpark: true,
+            sharedGeo: true
+        };
+        this.scene.add(sp);
+        this.particles.push(sp);
+    },
+
     triggerMineAnimation: function (isCrit) {
         if (!this.mineBlock) return;
 
@@ -1420,19 +1958,43 @@ const engine = {
             this.spawnCritShockwave();
         }
 
-        // Ultimate Dragons breathe fire, Shadow Dragons breathe shadow-starlight, Ice Dragons breathe frost on every strike!
+        // Ultimate Dragons, Enchanted Dragons, Zeus, Laser Pigeon, and The Cat special strike FX!
         for (let i = 0; i < this.pigeonGroups.length; i++) {
             const pg = this.pigeonGroups[i];
             if (!pg.userData || pg.userData.isAbducted) continue;
-            const isShadow = (pg.userData.isShadowDragon || pg.userData.type === 'shadow_dragon');
-            const isIce = (pg.userData.isIceDragon || pg.userData.type === 'ice_dragon');
-            const isUlt = !isShadow && !isIce && (pg.userData.isUltimateDragon || pg.userData.type === 'ultimate_dragon');
+            const ud = pg.userData;
+            const isShadow = (ud.isShadowDragon || ud.type === 'shadow_dragon');
+            const isIce = (ud.isIceDragon || ud.type === 'ice_dragon');
+            const isFrost = (ud.isFrostDragon || ud.type === 'e_frost_dragon');
+            const isRainbow = (ud.isRainbowDragon || ud.type === 'e_rainbow_dragon');
+            const isZeus = (ud.isZeus || ud.type === 'e_zeus');
+            const isLaser = (ud.isLaserPigeon || ud.type === 'e_laser');
+            const isCat = (ud.isTheCat || ud.type === 'e_the_cat');
+            const isUlt = !isShadow && !isIce && !isFrost && !isRainbow && (ud.isUltimateDragon || ud.type === 'ultimate_dragon');
+
             if (isShadow) {
                 this.spawnShadowBreath(pg, !!isCrit);
             } else if (isIce) {
                 this.spawnIceBreath(pg, !!isCrit);
             } else if (isUlt) {
                 this.spawnFireBreath(pg, !!isCrit);
+            }
+
+            if (isRainbow) {
+                this.spawnRainbowBeam(pg, true);
+            }
+            if (isFrost) {
+                this.spawnFrostBeam(pg, !!isCrit);
+            }
+            if (isZeus) {
+                this.spawnZeusBolt(pg, true);
+            }
+            if (isLaser) {
+                this.spawnLaserEyes(pg, true);
+            }
+            if (isCat) {
+                ud.pawSwipeTimer = 0.38;
+                this.spawnRockScratch();
             }
         }
     },
@@ -1582,10 +2144,215 @@ const engine = {
             const phase = ud.phase || pg.position.x;
             const isShadowDragon = (ud.type === 'shadow_dragon' || ud.isShadowDragon);
             const isIceDragon = (ud.type === 'ice_dragon' || ud.isIceDragon);
+            const isFrostDragon = (ud.type === 'e_frost_dragon' || ud.isFrostDragon);
+            const isLavaDragon = (ud.type === 'e_lava_dragon' || ud.isLavaDragon);
+            const isRiverGod = (ud.type === 'e_river_god' || ud.isRiverGod);
+            const isRainbowDragon = (ud.type === 'e_rainbow_dragon' || ud.isRainbowDragon);
+            const isZeus = (ud.type === 'e_zeus' || ud.isZeus);
+            const isLightningPigeon = (ud.type === 'e_lightning' || ud.isLightningPigeon);
+            const isLaserPigeon = (ud.type === 'e_laser' || ud.isLaserPigeon);
+            const isTheCat = (ud.type === 'e_the_cat' || ud.isTheCat);
+            const isLevitating = (ud.isLevitating || ud.type === 'e_magic_pepper' || ud.type === 'e_magic_ozzy');
+            const isSnowstorm = (ud.isSnowstorm || ud.type === 'e_snowstorm');
+            const hasWaterDrops = (ud.hasWaterDrops || ud.type === 'e_water' || isRiverGod);
             const isPhoenix = (ud.type === 'ultimate_phoenix' || ud.isUltimatePhoenix);
-            const isUltimate = !isShadowDragon && !isIceDragon && !isPhoenix && (ud.type === 'ultimate_dragon' || ud.isUltimateDragon || ud.isUltimate);
-            const isDragon = isUltimate || isShadowDragon || isIceDragon;
+            const isUltimate = !isShadowDragon && !isIceDragon && !isPhoenix && !isFrostDragon && !isLavaDragon && !isRiverGod && !isRainbowDragon && (ud.type === 'ultimate_dragon' || ud.isUltimateDragon || ud.isUltimate);
+            const isDragon = isUltimate || isShadowDragon || isIceDragon || isFrostDragon || isLavaDragon || isRiverGod || isRainbowDragon;
             const isWorca = (ud.type === 'worca' || ud.isOrcaTail);
+
+            // Rainbow Dragon: smoothly cycle HSL colors across rainbowMats every frame
+            if (isRainbowDragon && ud.rainbowMats && ud.rainbowMats.length > 0) {
+                const hue = (time * 0.25) % 1;
+                for (let rm = 0; rm < ud.rainbowMats.length; rm++) {
+                    const mat = ud.rainbowMats[rm];
+                    if (!mat) continue;
+                    if (mat.color) mat.color.setHSL(hue, 0.9, 0.55);
+                    if (mat.emissive) mat.emissive.setHSL(hue, 0.9, 0.35);
+                }
+            }
+
+            // Frost Dragon: snowflakes around it + periodic white-and-ice-blue 3D Ice Beam (~3.5s)
+            if (isFrostDragon) {
+                if (Math.random() < 0.42) {
+                    this._spawnSnowflakeAround(pg, 2.5, 1);
+                }
+                ud.frostBeamTimer = (ud.frostBeamTimer !== undefined ? ud.frostBeamTimer : 3.5) - delta;
+                if (ud.frostBeamTimer <= 0) {
+                    ud.frostBeamTimer = 3.2 + Math.random() * 0.7;
+                    this.spawnFrostBeam(pg, true);
+                }
+            }
+
+            // Snowstorm Pigeon: continuously spawns delicate falling 3D snowflakes
+            if (isSnowstorm) {
+                if (Math.random() < 0.65) {
+                    this._spawnSnowflakeAround(pg, 2.2, 1);
+                }
+            }
+
+            // Tidal Water Pigeon & River God: continuously spawns glistening cyan-blue 3D water drops
+            if (hasWaterDrops) {
+                if (Math.random() < (isRiverGod ? 0.52 : 0.38)) {
+                    this._spawnWaterDropAround(pg, 1);
+                }
+            }
+
+            // Magic Pepper & Magic Ozzy: gentle rising magic sparkles
+            if (isLevitating && Math.random() < 0.26) {
+                this._spawnMagicSparkleAround(pg);
+            }
+
+            // Zeus Pigeon: periodic crackling white-cyan 3D Lightning Bolt (~3.5s)
+            if (isZeus) {
+                ud.zeusBoltTimer = (ud.zeusBoltTimer !== undefined ? ud.zeusBoltTimer : 3.5) - delta;
+                if (ud.zeusBoltTimer <= 0) {
+                    ud.zeusBoltTimer = 3.2 + Math.random() * 0.7;
+                    this.spawnZeusBolt(pg, true);
+                }
+            }
+
+            // Lightning Pigeon: periodic crackling mini 3D lightning bolts arcing around its body (~2.5s)
+            if (isLightningPigeon) {
+                ud.miniBoltTimer = (ud.miniBoltTimer !== undefined ? ud.miniBoltTimer : 2.5) - delta;
+                if (ud.miniBoltTimer <= 0) {
+                    ud.miniBoltTimer = 2.2 + Math.random() * 0.6;
+                    this.spawnMiniLightningArcs(pg);
+                }
+            }
+
+            // Laser Pigeon: periodic twin red/cyan 3D eye laser beams (~2.5s)
+            if (isLaserPigeon) {
+                ud.laserTimer = (ud.laserTimer !== undefined ? ud.laserTimer : 2.5) - delta;
+                if (ud.laserTimer <= 0) {
+                    ud.laserTimer = 2.2 + Math.random() * 0.6;
+                    this.spawnLaserEyes(pg, true);
+                }
+            }
+
+            // The Cat: paw swipe animation on mine hits + every 20s hiss at another equipped pigeon
+            if (isTheCat) {
+                if (ud.pawSwipeTimer > 0) {
+                    ud.pawSwipeTimer = Math.max(0, ud.pawSwipeTimer - delta);
+                    const sp = Math.sin((ud.pawSwipeTimer / 0.38) * Math.PI);
+                    if (ud.pawL) ud.pawL.rotation.x = -sp * 1.15;
+                    if (ud.pawR) ud.pawR.rotation.x = -sp * 0.95;
+                } else {
+                    if (ud.pawL) ud.pawL.rotation.x += (0 - ud.pawL.rotation.x) * Math.min(1, delta * 12);
+                    if (ud.pawR) ud.pawR.rotation.x += (0 - ud.pawR.rotation.x) * Math.min(1, delta * 12);
+                }
+
+                if (ud.hissState) {
+                    ud.hissState.timer += delta;
+                    if (ud.hissState.timer >= 1.8) {
+                        ud.hissState = null;
+                        ud.hissTimer = 20.0;
+                    }
+                } else {
+                    ud.hissTimer = (ud.hissTimer !== undefined ? ud.hissTimer : 20.0) - delta;
+                    if (ud.hissTimer <= 0) {
+                        ud.hissTimer = 20.0;
+                        const others = [];
+                        for (let oi = 0; oi < this.pigeonGroups.length; oi++) {
+                            const cand = this.pigeonGroups[oi];
+                            if (cand && cand !== pg && cand.visible && !(cand.userData && cand.userData.isAbducted)) {
+                                others.push(cand);
+                            }
+                        }
+                        if (others.length > 0) {
+                            const targetP = others[Math.floor(Math.random() * others.length)];
+                            const targetYaw = Math.atan2(targetP.position.x - pg.position.x, targetP.position.z - pg.position.z);
+                            ud.hissState = { timer: 0, targetYaw: targetYaw };
+                            if (typeof sfx !== 'undefined' && sfx && typeof sfx.playCatHiss === 'function') {
+                                sfx.playCatHiss();
+                            }
+                            if (this.camera && typeof ui !== 'undefined' && typeof ui.showFloatingText === 'function') {
+                                this._tmpVec.copy(pg.position);
+                                this._tmpVec.y += 1.35;
+                                this._tmpVec.project(this.camera);
+                                const sx = (this._tmpVec.x * 0.5 + 0.5) * (window.innerWidth || 800);
+                                const sy = (-this._tmpVec.y * 0.5 + 0.5) * (window.innerHeight || 600);
+                                ui.showFloatingText(sx, sy, '😾 HSSS!!', true, false);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Lava Dragon & River God: every 10s soar up and execute a full 360° 3D loop around the mine rock (~3.2s)
+            let isLooping = false;
+            if (isLavaDragon || isRiverGod) {
+                if (ud.loopActive) {
+                    isLooping = true;
+                    ud.loopProgress += delta / 3.2;
+                    if (ud.loopProgress >= 1.0) {
+                        ud.loopActive = false;
+                        ud.loopProgress = 0;
+                        ud.loopTimer = 10.0;
+                        isLooping = false;
+                    } else {
+                        const p = ud.loopProgress;
+                        const smoothEnv = Math.sin(p * Math.PI);
+                        const mineCX = 0;
+                        const mineCZ = -2.5;
+                        const hX = ud.homeX !== undefined ? ud.homeX : 0;
+                        const hZ = ud.homeZ !== undefined ? ud.homeZ : 1.5;
+                        const homeRadius = Math.hypot(hX - mineCX, hZ - mineCZ) || 3.85;
+                        const startAngle = Math.atan2(hX - mineCX, hZ - mineCZ);
+
+                        // Full 360° smooth sweep starting and ending right above home angle
+                        const easeP = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+                        const loopAngle = startAngle + easeP * Math.PI * 2;
+                        const radius = homeRadius + (3.4 - homeRadius) * smoothEnv;
+
+                        const nextX = mineCX + Math.sin(loopAngle) * radius;
+                        const nextZ = mineCZ + Math.cos(loopAngle) * radius;
+                        const nextY = (ud.initialY || 0) + smoothEnv * (2.6 + Math.sin(p * Math.PI * 3) * 0.35);
+
+                        const vx = nextX - pg.position.x;
+                        const vz = nextZ - pg.position.z;
+                        if (vx * vx + vz * vz > 0.00001) {
+                            pg.rotation.y = Math.atan2(vx, vz);
+                        }
+                        pg.position.set(nextX, nextY, nextZ);
+                        pg.rotation.z = -0.24 * smoothEnv;
+
+                        // Leave lava embers or swirling water drops along the 360° loop!
+                        if (isLavaDragon && Math.random() < 0.72) {
+                            const lavaCols = [0xfff3a0, 0xff7b00, 0xff2200];
+                            const eMat = new THREE.MeshBasicMaterial({
+                                color: lavaCols[Math.floor(Math.random() * lavaCols.length)],
+                                transparent: true,
+                                opacity: 0.92,
+                                blending: THREE.AdditiveBlending,
+                                depthWrite: false
+                            });
+                            const em = new THREE.Mesh(this._sharedEmberGeo, eMat);
+                            em.position.set(
+                                nextX + (Math.random() - 0.5) * 0.7,
+                                nextY + 0.3 + (Math.random() - 0.5) * 0.5,
+                                nextZ + (Math.random() - 0.5) * 0.7
+                            );
+                            em.userData = {
+                                velocity: new THREE.Vector3((Math.random() - 0.5) * 1.1, 0.7 + Math.random() * 1.2, (Math.random() - 0.5) * 1.1),
+                                life: 0.75,
+                                maxLife: 0.75,
+                                isFireP: true,
+                                sharedGeo: true
+                            };
+                            this.scene.add(em);
+                            this.particles.push(em);
+                        } else if (isRiverGod && Math.random() < 0.75) {
+                            this._spawnWaterDropAround(pg, 2);
+                        }
+                    }
+                } else {
+                    ud.loopTimer = (ud.loopTimer !== undefined ? ud.loopTimer : 10.0) - delta;
+                    if (ud.loopTimer <= 0) {
+                        ud.loopActive = true;
+                        ud.loopProgress = 0;
+                    }
+                }
+            }
 
             // Ice Dragon: continuous delicate white & icy-cyan 3D snowflakes swirling around it + periodic Frost Breath
             if (isIceDragon) {
@@ -1724,9 +2491,13 @@ const engine = {
             }
 
             // Jump & flip interaction physics
-            const baseY = ud.initialY || 0;
-            const isJumping = (ud.jumpVelocity > 0 || pg.position.y > baseY + 0.005);
-            if (isJumping) {
+            const baseY = isLevitating
+                ? (0.72 + Math.sin(time * 2.6 + phase) * 0.22)
+                : (ud.initialY || 0);
+            const isJumping = !isLooping && (ud.jumpVelocity > 0 || (!isLevitating && pg.position.y > baseY + 0.005));
+            if (isLooping) {
+                // Position/height already controlled by the 360° soaring loop
+            } else if (isJumping) {
                 pg.position.y += ud.jumpVelocity * delta;
                 ud.jumpVelocity -= 15 * delta;
                 if (pg.position.y <= baseY) {
@@ -1737,6 +2508,8 @@ const engine = {
                 } else if (ud.rotationSpeed > 0) {
                     pg.rotation.z += ud.rotationSpeed * delta;
                 }
+            } else if (isLevitating) {
+                pg.position.y = baseY;
             } else if (!this.isAnimatingMine) {
                 // Idle bobbing / breathing / phoenix soaring hover
                 if (isPhoenix) {
@@ -1810,7 +2583,21 @@ const engine = {
             const homeZ = ud.homeZ !== undefined ? ud.homeZ : pg.position.z;
             const homeRotY = ud.homeRotY !== undefined ? ud.homeRotY : pg.rotation.y;
 
-            if (this.isAnimatingMine) {
+            if (isLooping) {
+                // Flying smoothly around the 360° loop
+            } else if (isTheCat && ud.hissState) {
+                // Turn to face target pigeon and arch/lunge slightly while hissing!
+                const hs = ud.hissState;
+                let diffY = hs.targetYaw - pg.rotation.y;
+                while (diffY > Math.PI) diffY -= Math.PI * 2;
+                while (diffY < -Math.PI) diffY += Math.PI * 2;
+                pg.rotation.y += diffY * Math.min(1, delta * 12);
+
+                const lungeArch = Math.sin(Math.min(1, hs.timer / 0.55) * Math.PI);
+                pg.position.x = homeX + Math.sin(hs.targetYaw) * lungeArch * 0.28;
+                pg.position.z = homeZ + Math.cos(hs.targetYaw) * lungeArch * 0.28;
+                pg.rotation.x = -lungeArch * 0.18;
+            } else if (this.isAnimatingMine) {
                 if (this.mineAnimationProgress < Math.PI) {
                     const lunge = Math.sin(this.mineAnimationProgress);
                     const lungeDist = isDragon ? 0.32 : 0.48;
@@ -1824,6 +2611,11 @@ const engine = {
                 }
             } else {
                 if (!isWorca) pg.rotation.x += (0 - pg.rotation.x) * Math.min(1, delta * 12);
+                if (!isJumping) pg.rotation.z += (0 - pg.rotation.z) * Math.min(1, delta * 10);
+                let diffHomeY = homeRotY - pg.rotation.y;
+                while (diffHomeY > Math.PI) diffHomeY -= Math.PI * 2;
+                while (diffHomeY < -Math.PI) diffHomeY += Math.PI * 2;
+                pg.rotation.y += diffHomeY * Math.min(1, delta * 10);
                 pg.position.x += (homeX - pg.position.x) * Math.min(1, delta * 10);
                 pg.position.z += (homeZ - pg.position.z) * Math.min(1, delta * 10);
             }
@@ -2497,6 +3289,39 @@ const engine = {
             }
         }
 
+        // Update active 3D beams, lightning bolts, and claw scratches
+        for (let i = this.activeBeams.length - 1; i >= 0; i--) {
+            const b = this.activeBeams[i];
+            b.life -= delta;
+            const ratio = Math.max(0, b.life / (b.maxLife || 0.4));
+
+            if (b.mesh) {
+                const flicker = b.isLightning ? (0.55 + Math.random() * 0.45) : 1.0;
+                const fade = ratio * flicker;
+                if (b.isScratch) {
+                    const sc = 0.85 + (1 - ratio) * 0.35;
+                    b.mesh.scale.setScalar(sc);
+                }
+                if (b.isGroup) {
+                    b.mesh.traverse(function (ch) {
+                        if (ch.material && ch.material.opacity !== undefined) {
+                            ch.material.opacity = fade * 0.92;
+                        }
+                    });
+                } else if (b.mesh.material) {
+                    b.mesh.material.opacity = fade * 0.92;
+                }
+            }
+
+            if (b.life <= 0) {
+                if (b.mesh) {
+                    this.scene.remove(b.mesh);
+                    this.disposeHierarchy(b.mesh);
+                }
+                this.activeBeams.splice(i, 1);
+            }
+        }
+
         // Update particles
         for (let i = this.particles.length - 1; i >= 0; i--) {
             const p = this.particles[i];
@@ -2570,6 +3395,12 @@ const engine = {
                 }
                 p.material.opacity = Math.min(0.9, ratio * 1.5);
                 if (p.position.y <= 0.05) {
+                    pud.life = 0;
+                }
+            } else if (pud.isWaterDrop) {
+                pud.velocity.y -= 3.8 * delta;
+                p.material.opacity = Math.min(0.88, ratio * 1.35);
+                if (p.position.y <= 0.04) {
                     pud.life = 0;
                 }
             } else if (pud.isFireP || pud.isGoldSpark) {
@@ -2953,32 +3784,30 @@ const engine = {
 
     teleportDarkFigure3D: function (isInitial) {
         if (!this.darkFigure3D || !this.scene) return;
-        const progress = Math.min(1, Math.max(0, (Date.now() - (this.darkFigureStartTime || Date.now())) / 60000));
+        const progress = isInitial
+            ? 0
+            : Math.min(1, Math.max(0, (Date.now() - (this.darkFigureStartTime || Date.now())) / 60000));
 
-        const cornerDirs = [
-            [-0.85, -0.75],
-            [0.85, -0.75],
-            [-0.95, 0.15],
-            [0.95, 0.15],
-            [-0.55, -0.95],
-            [0.55, -0.95]
+        // 4 true map corners of the arena
+        const trueCorners = [
+            [-9.5, -9.5],
+            [9.5, -9.5],
+            [-9.5, 4.5],
+            [9.5, 4.5]
         ];
 
-        let idx = Math.floor(Math.random() * cornerDirs.length);
+        let idx = Math.floor(Math.random() * trueCorners.length);
         if (idx === this.darkFigureCornerIdx) {
-            idx = (idx + 1 + Math.floor(Math.random() * (cornerDirs.length - 1))) % cornerDirs.length;
+            idx = (idx + 1 + Math.floor(Math.random() * (trueCorners.length - 1))) % trueCorners.length;
         }
         this.darkFigureCornerIdx = idx;
 
-        const rawDir = cornerDirs[idx];
-        const len = Math.hypot(rawDir[0], rawDir[1]) || 1;
-        const dirX = rawDir[0] / len;
-        const dirZ = rawDir[1] / len;
-
-        // Starts closer in the smoky dark fog corners (8.8 units — clearly visible!) and creeps down to 3.2 units over the 1-minute timer
-        const radius = 8.8 - progress * 5.6;
-        const posX = dirX * radius;
-        const posZ = -2.5 + dirZ * radius;
+        const corner = trueCorners[idx];
+        // Start at the exact true map corner when isInitial (progress = 0),
+        // then interpolate smoothly inward toward the arena center (0, -2.5) as progress goes 0 -> 1
+        const lerpT = progress * 0.72;
+        const posX = corner[0] + (0 - corner[0]) * lerpT;
+        const posZ = corner[1] + (-2.5 - corner[1]) * lerpT;
         this.darkFigure3D.position.set(posX, 0, posZ);
 
         // Puff of dark smoky void particles at its position
