@@ -12,6 +12,7 @@ const engine = {
 
     mineBlock: null,
     mineHalos: [],
+    nielsMineMonument: null,
     skyDome: null,
     groundMesh: null,
     pedestalMesh: null,
@@ -469,10 +470,15 @@ const engine = {
                 iconCamera.updateProjectionMatrix();
 
                 if (key === 'ultimate_phoenix') {
-                    iconCamera.position.set(2.2, 1.55, 4.3);
-                    iconCamera.lookAt(0, 0.85, 0);
+                    iconCamera.position.set(2.3, 1.65, 4.5);
+                    iconCamera.lookAt(0, 0.9, 0);
                     p.position.set(0, -0.05, 0);
                     p.rotation.y = 0.25;
+                } else if (key === 'niels_pigeon') {
+                    iconCamera.position.set(0.3, 0.75, 2.8);
+                    iconCamera.lookAt(0, 0.45, 0);
+                    p.position.set(0, -0.18, 0);
+                    p.rotation.y = 0.16;
                 } else if (
                     key === 'e_lava_dragon' || key === 'e_river_god' || key === 'e_frost_dragon' ||
                     key === 'e_zeus' || key === 'e_rainbow_dragon' || key === 'e_the_cat' ||
@@ -990,6 +996,11 @@ const engine = {
         const idx = Math.max(0, Math.min((mineIndex || 0), MINES.length - 1));
         const mineData = MINES[idx];
 
+        if (this.nielsMineMonument) {
+            this.scene.remove(this.nielsMineMonument);
+            this.disposeHierarchy(this.nielsMineMonument);
+            this.nielsMineMonument = null;
+        }
         if (this.mineBlock) {
             this.scene.remove(this.mineBlock);
             this.disposeHierarchy(this.mineBlock);
@@ -1183,6 +1194,160 @@ const engine = {
         this.mineScale = 1;
         this.mineScaleVel = 0;
         this.scene.add(this.mineBlock);
+
+        // --- SECRET NIELS MINE 3D MONUMENT ---
+        if (mineData && mineData.secretMine === true) {
+            const monGroup = new THREE.Group();
+            monGroup.position.set(0, 0, -6.2);
+
+            const matMonGold = new THREE.MeshStandardMaterial({
+                color: 0xfacc15,
+                emissive: 0xd97706,
+                emissiveIntensity: 0.55,
+                roughness: 0.18,
+                metalness: 0.88,
+                envMapIntensity: 1.8
+            });
+            const matMonTrim = new THREE.MeshStandardMaterial({
+                color: 0xfef08a,
+                emissive: 0xf59e0b,
+                emissiveIntensity: 0.95,
+                roughness: 0.15,
+                metalness: 0.92
+            });
+            const matMonBase = new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.55,
+                metalness: 0.45
+            });
+            const matCyanCrystal = new THREE.MeshStandardMaterial({
+                color: 0x38bdf8,
+                emissive: 0x0ea5e9,
+                emissiveIntensity: 1.25,
+                roughness: 0.12,
+                metalness: 0.35,
+                transparent: true,
+                opacity: 0.92,
+                flatShading: true
+            });
+
+            // Stepped royal monument plinth
+            const plinth1 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.45, 1.8), matMonBase);
+            plinth1.position.set(0, 0.225, 0);
+            plinth1.castShadow = true;
+            plinth1.receiveShadow = true;
+            monGroup.add(plinth1);
+
+            const plinth2 = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.35, 1.3), matMonGold);
+            plinth2.position.set(0, 0.625, 0);
+            plinth2.castShadow = true;
+            monGroup.add(plinth2);
+
+            // Ornate glowing golden portrait frame (BoxGeometry beams + backing)
+            const frameY = 2.65;
+            const frameBack = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.4, 0.28), matMonBase);
+            frameBack.position.set(0, frameY, -0.06);
+            frameBack.castShadow = true;
+            monGroup.add(frameBack);
+
+            const topBar = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.28, 0.42), matMonGold);
+            topBar.position.set(0, frameY + 1.72, 0.02);
+            topBar.castShadow = true;
+            monGroup.add(topBar);
+
+            const botBar = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.28, 0.42), matMonGold);
+            botBar.position.set(0, frameY - 1.72, 0.02);
+            botBar.castShadow = true;
+            monGroup.add(botBar);
+
+            const leftBar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.72, 0.42), matMonGold);
+            leftBar.position.set(-1.78, frameY, 0.02);
+            leftBar.castShadow = true;
+            monGroup.add(leftBar);
+
+            const rightBar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.72, 0.42), matMonGold);
+            rightBar.position.set(1.78, frameY, 0.02);
+            rightBar.castShadow = true;
+            monGroup.add(rightBar);
+
+            // Glowing golden corner jewels on the frame
+            const corners = [[-1.78, frameY + 1.72], [1.78, frameY + 1.72], [-1.78, frameY - 1.72], [1.78, frameY - 1.72]];
+            for (let c = 0; c < corners.length; c++) {
+                const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), matMonTrim);
+                gem.position.set(corners[c][0], corners[c][1], 0.26);
+                monGroup.add(gem);
+            }
+
+            // Giant bright portrait of assets/hello-niels-creature.png
+            const nielsPortraitTex = new THREE.TextureLoader().load('assets/hello-niels-creature.png');
+            const portraitMat = new THREE.MeshBasicMaterial({ map: nielsPortraitTex });
+            const portraitMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.22, 3.22), portraitMat);
+            portraitMesh.position.set(0, frameY, 0.14);
+            monGroup.add(portraitMesh);
+
+            // 2 flanking glowing golden-cyan crystal pillars
+            for (let s = -1; s <= 1; s += 2) {
+                const px = s * 2.55;
+                const pillarBase = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.46, 0.6, 6), matMonGold);
+                pillarBase.position.set(px, 0.72, 0.12);
+                pillarBase.castShadow = true;
+                monGroup.add(pillarBase);
+
+                const pillarShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 3.05, 6), matCyanCrystal);
+                pillarShaft.position.set(px, 2.55, 0.12);
+                pillarShaft.castShadow = true;
+                monGroup.add(pillarShaft);
+
+                const pillarRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 8, 18), matMonTrim);
+                pillarRing.rotation.x = Math.PI / 2;
+                pillarRing.position.set(px, 4.02, 0.12);
+                monGroup.add(pillarRing);
+
+                const pillarCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), matCyanCrystal);
+                pillarCrystal.scale.set(0.85, 1.55, 0.85);
+                pillarCrystal.position.set(px, 4.55, 0.12);
+                monGroup.add(pillarCrystal);
+            }
+
+            // Floating glowing 3D Sprite sign right above the monument (y = 5.4)
+            const signCanvas = document.createElement('canvas');
+            signCanvas.width = 768;
+            signCanvas.height = 160;
+            const sCtx = signCanvas.getContext('2d');
+            sCtx.clearRect(0, 0, 768, 160);
+            sCtx.font = '900 72px "Segoe UI", Arial, sans-serif';
+            sCtx.textAlign = 'center';
+            sCtx.textBaseline = 'middle';
+            sCtx.save();
+            sCtx.shadowColor = 'rgba(250, 204, 21, 1.0)';
+            sCtx.shadowBlur = 24;
+            sCtx.lineWidth = 12;
+            sCtx.strokeStyle = '#78350f';
+            sCtx.lineJoin = 'round';
+            sCtx.strokeText('\u2728 NIELS MINE \u2728', 384, 82);
+            sCtx.fillStyle = '#fef08a';
+            sCtx.fillText('\u2728 NIELS MINE \u2728', 384, 82);
+            sCtx.restore();
+
+            const signTex = new THREE.CanvasTexture(signCanvas);
+            const signMat = new THREE.SpriteMaterial({
+                map: signTex,
+                transparent: true,
+                depthWrite: false
+            });
+            const signSprite = new THREE.Sprite(signMat);
+            signSprite.position.set(0, 5.4, 0.25);
+            signSprite.scale.set(5.4, 1.12, 1);
+            monGroup.add(signSprite);
+
+            // Warm golden PointLight illuminating the Niels Monument
+            const monLight = new THREE.PointLight(0xfacc15, 3.5, 16);
+            monLight.position.set(0, 3.2, 2.1);
+            monGroup.add(monLight);
+
+            this.nielsMineMonument = monGroup;
+            this.scene.add(monGroup);
+        }
     },
 
     createPigeon: function (type) {
@@ -2735,33 +2900,47 @@ const engine = {
                 }
             }
 
+            // Ultimate Phoenix: animate crossed rotating solar heart rings
+            if (isPhoenix && ud.phoenixRings && ud.phoenixRings.length > 0) {
+                for (let pr = 0; pr < ud.phoenixRings.length; pr++) {
+                    const ring = ud.phoenixRings[pr];
+                    if (!ring) continue;
+                    const dir = (pr % 2 === 0) ? 1 : -1;
+                    ring.rotation.z += delta * 2.4 * dir;
+                    ring.rotation.x += delta * 0.95 * dir;
+                    ring.rotation.y += delta * 1.35 * -dir;
+                }
+            }
+
             // Fire / Godly / Ultimate Dragon / Ultimate Phoenix ember & solar flame aura
             if (!isShadowDragon && !isIceDragon && (ud.isFire || isUltimate || isPhoenix)) {
                 if (!fireTexUpdated && typeof texGen !== 'undefined' && texGen && typeof texGen.updateFireTexture === 'function') {
                     texGen.updateFireTexture();
                     fireTexUpdated = true;
                 }
-                const loops = isPhoenix ? 3 : (isUltimate ? 2 : (ud.isGodly ? 3 : 1));
-                const spread = isPhoenix ? 2.2 : (isUltimate ? 1.5 : (ud.isGodly ? 1.4 : 0.8));
+                const loops = isPhoenix ? 4 : (isUltimate ? 2 : (ud.isGodly ? 3 : 1));
+                const spread = isPhoenix ? 2.4 : (isUltimate ? 1.5 : (ud.isGodly ? 1.4 : 0.8));
                 for (let l = 0; l < loops; l++) {
-                    if (Math.random() < (isPhoenix ? 0.45 : (isUltimate ? 0.35 : 0.28))) {
-                        const colors = isPhoenix ? [0xfff3a0, 0xffaa00, 0xff5500, 0xff2200] : [0xff2200, 0xff8800, 0xffee33];
+                    if (Math.random() < (isPhoenix ? 0.52 : (isUltimate ? 0.35 : 0.28))) {
+                        const colors = isPhoenix ? [0xffffff, 0xfff3a0, 0xfacc15, 0xff7b00, 0xff2200] : [0xff2200, 0xff8800, 0xffee33];
+                        const isGoldenSpark = isPhoenix && (Math.random() < 0.45);
                         const pMat = new THREE.MeshBasicMaterial({
                             color: colors[Math.floor(Math.random() * colors.length)],
                             transparent: true,
-                            opacity: 0.9,
-                            blending: THREE.AdditiveBlending
+                            opacity: 0.92,
+                            blending: THREE.AdditiveBlending,
+                            depthWrite: false
                         });
-                        const p = new THREE.Mesh(this._sharedEmberGeo, pMat);
+                        const p = new THREE.Mesh(isGoldenSpark ? this._sharedSparkGeo : this._sharedEmberGeo, pMat);
                         p.position.set(
                             pg.position.x + (Math.random() - 0.5) * spread,
-                            pg.position.y + (isPhoenix ? 0.7 : 0.3) + Math.random() * (isPhoenix ? 1.9 : (isUltimate ? 1.4 : 0.9)),
+                            pg.position.y + (isPhoenix ? 0.72 : 0.3) + Math.random() * (isPhoenix ? 2.1 : (isUltimate ? 1.4 : 0.9)),
                             pg.position.z + (Math.random() - 0.5) * spread
                         );
                         p.userData = {
-                            velocity: new THREE.Vector3((Math.random() - 0.5) * 1.0, Math.random() * (isPhoenix ? 2.8 : 2.2) + 1.1, (Math.random() - 0.5) * 1.0),
-                            life: isPhoenix ? 0.82 : 0.65,
-                            maxLife: isPhoenix ? 0.82 : 0.65,
+                            velocity: new THREE.Vector3((Math.random() - 0.5) * 1.15, Math.random() * (isPhoenix ? 3.0 : 2.2) + 1.15, (Math.random() - 0.5) * 1.15),
+                            life: isPhoenix ? 0.86 : 0.65,
+                            maxLife: isPhoenix ? 0.86 : 0.65,
                             isFireP: true,
                             sharedGeo: true
                         };

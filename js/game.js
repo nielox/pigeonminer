@@ -121,6 +121,7 @@ const game = {
         if (typeof GAME_STATE.goldenCaught !== 'number' || isNaN(GAME_STATE.goldenCaught)) GAME_STATE.goldenCaught = 0;
         if (!Array.isArray(GAME_STATE.achievements)) GAME_STATE.achievements = [];
         if (typeof GAME_STATE.enchantedUnlocked !== 'boolean') GAME_STATE.enchantedUnlocked = false;
+        if (typeof GAME_STATE.nielsMapUnlocked !== 'boolean') GAME_STATE.nielsMapUnlocked = false;
 
         if (typeof GAME_STATE.currentMine !== 'number' || isNaN(GAME_STATE.currentMine) || GAME_STATE.currentMine < 0) {
             GAME_STATE.currentMine = 0;
@@ -268,6 +269,7 @@ const game = {
         GAME_STATE.goldenCaught = 0;
         GAME_STATE.achievements = [];
         GAME_STATE.enchantedUnlocked = false;
+        GAME_STATE.nielsMapUnlocked = false;
     },
 
     switchSave: function(slot) {
@@ -639,29 +641,79 @@ const game = {
 
     upgradeMine: function() {
         const nextMine = MINES[GAME_STATE.currentMine + 1];
-        if (nextMine) {
-            if (nextMine.enchanted && !this.hasCompletedBasePigeons()) {
-                this._playSfx('playError');
-                ui.showToast('🔒 Collect all regular pigeons to unlock Enchanted Mine Areas!');
-                return;
-            }
-            if (GAME_STATE.bread >= nextMine.unlockCost) {
-                GAME_STATE.bread -= nextMine.unlockCost;
-                GAME_STATE.currentMine++;
-                if (typeof engine !== 'undefined' && engine.buildMine) {
-                    engine.buildMine(GAME_STATE.currentMine);
-                }
-                this._playSfx('playUnlock', nextMine.enchanted ? 'ultimate' : 'legendary');
-                ui.updateStats();
-                if (typeof engine !== 'undefined') engine.shakeIntensity = 0.5;
-                ui.showToast(`Unlocked ${nextMine.name}!`);
-            } else {
-                this._playSfx('playError');
-                ui.showToast(`Need ${ui.formatNumber(nextMine.unlockCost)} Bread!`);
-            }
-        } else {
+        if (!nextMine || (nextMine.secretMine && !GAME_STATE.nielsMapUnlocked)) {
             this._playSfx('playError');
             ui.showToast('Max mine reached!');
+            return;
+        }
+        if (nextMine.enchanted && !this.hasCompletedBasePigeons()) {
+            this._playSfx('playError');
+            ui.showToast('🔒 Collect all regular pigeons to unlock Enchanted Mine Areas!');
+            return;
+        }
+        if (GAME_STATE.bread >= nextMine.unlockCost) {
+            GAME_STATE.bread -= nextMine.unlockCost;
+            GAME_STATE.currentMine++;
+            if (typeof engine !== 'undefined' && engine.buildMine) {
+                engine.buildMine(GAME_STATE.currentMine);
+            }
+            this._playSfx('playUnlock', nextMine.enchanted ? 'ultimate' : 'legendary');
+            ui.updateStats();
+            if (typeof engine !== 'undefined') engine.shakeIntensity = 0.5;
+            ui.showToast(`Unlocked ${nextMine.name}!`);
+        } else {
+            this._playSfx('playError');
+            ui.showToast(`Need ${ui.formatNumber(nextMine.unlockCost)} Bread!`);
+        }
+    },
+
+    redeemSecretCode: function() {
+        const inputEl = document.getElementById('secret-code-input');
+        const raw = (inputEl ? inputEl.value : '').trim();
+        const code = raw.toLowerCase();
+
+        if (code === 'nielsa') {
+            ui.closeModal('modal-code-cube');
+            this.addToInventory('niels_pigeon', 1, true);
+            if (GAME_STATE.equipped.length < GAME_STATE.maxSlots) {
+                GAME_STATE.equipped.push('niels_pigeon');
+                if (!Array.isArray(GAME_STATE.equippedBirthTimes)) GAME_STATE.equippedBirthTimes = [];
+                GAME_STATE.equippedBirthTimes.push(0);
+            }
+            if (typeof engine !== 'undefined' && engine.loadSquad) {
+                engine.loadSquad(GAME_STATE.equipped);
+            }
+            ui.updateStats();
+            ui.populateInventory();
+            this.saveGame();
+
+            this._playSfx('playUnlock', 'ultimate');
+            ui.triggerUltimateFlash();
+            if (typeof engine !== 'undefined') engine.shakeIntensity = 1.4;
+            ui.showUnlockModalSingle(
+                'niels_pigeon',
+                '👑 SECRET CODE "nielsa" ACCEPTED! You unlocked the legendary NIELS PIGEON (x1,000,000 Power)!'
+            );
+        } else if (code === 'nielsamap') {
+            ui.closeModal('modal-code-cube');
+            GAME_STATE.nielsMapUnlocked = true;
+            const idx = MINES.findIndex(m => m.secretMine);
+            if (idx !== -1) {
+                GAME_STATE.currentMine = idx;
+                if (typeof engine !== 'undefined' && engine.buildMine) {
+                    engine.buildMine(idx);
+                }
+            }
+            ui.updateStats();
+            this.saveGame();
+
+            this._playSfx('playEnchantedUnlock');
+            ui.triggerUltimateFlash();
+            if (typeof engine !== 'undefined') engine.shakeIntensity = 1.5;
+            ui.showToast('🗺️ SECRET CODE "Nielsamap" ACCEPTED! Welcome to NIELS MINE (x1B Multiplier)!');
+        } else {
+            this._playSfx('playError');
+            ui.showToast('❌ Invalid secret code!');
         }
     },
 

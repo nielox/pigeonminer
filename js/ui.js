@@ -126,7 +126,8 @@ const ui = {
 
         // Mine upgrade & badge
         const currentMine = MINES[GAME_STATE.currentMine] || MINES[0];
-        const nextMine = MINES[GAME_STATE.currentMine + 1];
+        const rawNextMine = MINES[GAME_STATE.currentMine + 1];
+        const nextMine = (rawNextMine && rawNextMine.secretMine && !GAME_STATE.nielsMapUnlocked) ? null : rawNextMine;
         const btnMine = document.getElementById('btn-mine');
         const enchantedReady = (typeof game !== 'undefined' && typeof game.hasCompletedBasePigeons === 'function')
             ? game.hasCompletedBasePigeons()
@@ -527,6 +528,13 @@ const ui = {
         this.openModal('modal-achievements');
     },
 
+    openCodeCubeModal: function() {
+        const input = document.getElementById('secret-code-input');
+        if (input) input.value = '';
+        this.openModal('modal-code-cube');
+        if (input) input.focus();
+    },
+
     setInventoryFilter: function(rarity) {
         currentInventoryFilter = rarity || 'all';
         const pills = document.querySelectorAll('.filter-pill');
@@ -843,7 +851,9 @@ const ui = {
 
         const titleEl = document.getElementById('unlocked-title');
         if (titleEl) {
-            if (data.rarity === 'enchanted_ultimate') {
+            if (type === 'niels_pigeon') {
+                titleEl.innerText = '👑 NIELS PIGEON UNLOCKED! 👑';
+            } else if (data.rarity === 'enchanted_ultimate') {
                 titleEl.innerText = '✨👑 ENCHANTED ULTIMATE! 👑✨';
             } else if (data.rarity === 'enchanted_silent') {
                 titleEl.innerText = '✨ ENCHANTED SILENT! ✨';

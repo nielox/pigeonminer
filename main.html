@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Pigeon Miner 3D</title>
-    <link rel="stylesheet" href="css/style.css?v=20261230e">
+    <link rel="stylesheet" href="css/style.css?v=20270101a">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -75,6 +75,9 @@
 
     <!-- Toast Notification -->
     <div id="toast" role="status" aria-live="polite">Message</div>
+
+    <!-- Tiny Secret Cube -->
+    <button id="tiny-secret-cube" onclick="ui.openCodeCubeModal()" title="." aria-label="Secret Cube"></button>
 
     <!-- Box Store Modal -->
     <div id="modal-box-store" class="modal-overlay">
@@ -351,16 +354,27 @@
         </div>
     </div>
 
+    <!-- Secret Code Cube Modal -->
+    <div id="modal-code-cube" class="modal-overlay">
+        <div class="modal">
+            <h2 style="color: #facc15;">🧊 Secret Cube</h2>
+            <p style="font-size: 0.85rem; color: #cbd5e1;">Enter a secret code:</p>
+            <input type="text" id="secret-code-input" class="custom-amount-input" placeholder="Enter code..." autocomplete="off">
+            <button class="btn-sell-big" style="font-size: 1rem; background: linear-gradient(145deg, #f59e0b, #b45309); border-color: #fde047;" onclick="game.redeemSecretCode()">REDEEM CODE</button>
+            <button class="modal-close" onclick="ui.closeModal('modal-code-cube')">Close</button>
+        </div>
+    </div>
+
     <!-- Classic Scripts in Exact Load Order -->
-    <script src="js/config.js?v=20261230e"></script>
-    <script src="js/audio.js?v=20261230e"></script>
-    <script src="js/textures.js?v=20261230e"></script>
-    <script src="js/pigeons.js?v=20261230e"></script>
-    <script src="js/enchanted_pigeons.js?v=20261230e"></script>
-    <script src="js/enchanted_ultimates.js?v=20261230e"></script>
-    <script src="js/engine.js?v=20261230e"></script>
-    <script src="js/game.js?v=20261230e"></script>
-    <script src="js/controller.js?v=20261230e"></script>
-    <script src="js/ui.js?v=20261230e"></script>
+    <script src="js/config.js?v=20270101a"></script>
+    <script src="js/audio.js?v=20270101a"></script>
+    <script src="js/textures.js?v=20270101a"></script>
+    <script src="js/pigeons.js?v=20270101a"></script>
+    <script src="js/enchanted_pigeons.js?v=20270101a"></script>
+    <script src="js/enchanted_ultimates.js?v=20270101a"></script>
+    <script src="js/engine.js?v=20270101a"></script>
+    <script src="js/game.js?v=20270101a"></script>
+    <script src="js/controller.js?v=20270101a"></script>
+    <script src="js/ui.js?v=20270101a"></script>
 </body>
 </html>

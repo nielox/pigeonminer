@@ -119,6 +119,7 @@ const PIGEON_TYPES = {
     shadow_dragon: { id: 'shadow_dragon', name: 'Shadow Dragon', rarity: 'ultimate', chance: ULTIMATE_ODDS, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
     ultimate_phoenix: { id: 'ultimate_phoenix', name: 'Ultimate Phoenix', rarity: 'ultimate', chance: ULTIMATE_ODDS, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
     ice_dragon: { id: 'ice_dragon', name: 'Ice Dragon', rarity: 'ultimate', chance: ULTIMATE_ODDS, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
+    niels_pigeon: { id: 'niels_pigeon', name: 'Niels Pigeon', rarity: 'ultimate', chance: 0, hidden: true, color: 'rarity-ultimate', cost: Number.MAX_SAFE_INTEGER, iconUrl: '' },
 
     // --- ENCHANTED PIGEONS (33) ---
     // Enchanted Common (5)
@@ -180,7 +181,8 @@ const MINES = [
     { name: "Crystal Blossom Grove", rockColor: 0x2e1a47, crystalColor: 0xc084fc, multiplier: 750000, unlockCost: 5e19, skyTop: 0x1a0b2e, skyBottom: 0xe9d5ff, lightOffset: 0xf3e8ff, groundBase: '#26183b', groundAccent: '#140b24', ambientParticle: 0xe879f9, enchanted: true },
     { name: "Starlight Cloud Kingdom", rockColor: 0x1e293b, crystalColor: 0x38bdf8, multiplier: 5000000, unlockCost: 2e21, skyTop: 0x0c1938, skyBottom: 0xbae6fd, lightOffset: 0xe0f2fe, groundBase: '#1e3a5f', groundAccent: '#0f1f38', ambientParticle: 0xfef08a, enchanted: true },
     { name: "Imperial Dragon Sanctum", rockColor: 0x29150e, crystalColor: 0xfacc15, multiplier: 40000000, unlockCost: 1e23, skyTop: 0x1c0805, skyBottom: 0xf59e0b, lightOffset: 0xfef3c7, groundBase: '#2e160a', groundAccent: '#170a04', ambientParticle: 0xfde047, enchanted: true },
-    { name: "Aether Eternity Core", rockColor: 0x0f172a, crystalColor: 0x67e8f9, multiplier: 500000000, unlockCost: 5e24, skyTop: 0x040114, skyBottom: 0x38bdf8, lightOffset: 0xffffff, groundBase: '#0b1026', groundAccent: '#030512', ambientParticle: 0x67e8f9, enchanted: true }
+    { name: "Aether Eternity Core", rockColor: 0x0f172a, crystalColor: 0x67e8f9, multiplier: 500000000, unlockCost: 5e24, skyTop: 0x040114, skyBottom: 0x38bdf8, lightOffset: 0xffffff, groundBase: '#0b1026', groundAccent: '#030512', ambientParticle: 0x67e8f9, enchanted: true },
+    { name: "Niels Mine", rockColor: 0x1e1b4b, crystalColor: 0xfacc15, multiplier: 1000000000, unlockCost: 0, skyTop: 0x090524, skyBottom: 0x38bdf8, lightOffset: 0xfef08a, groundBase: '#1e1640', groundAccent: '#0d0924', ambientParticle: 0xfacc15, secretMine: true }
 ];
 
 const ACHIEVEMENTS = [
@@ -221,7 +223,8 @@ const GAME_STATE = {
     maxCombo: 0,
     goldenCaught: 0,
     achievements: [],
-    enchantedUnlocked: false
+    enchantedUnlocked: false,
+    nielsMapUnlocked: false
 };
 
 let CURRENT_SLOT = 1;
